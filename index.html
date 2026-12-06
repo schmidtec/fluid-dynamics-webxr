@@ -1,0 +1,2549 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>WebXR 3D Fluid Dynamics Wind Tunnel (Meta Quest 3)</title>
+<style>
+  :root {
+    --bg: #050811;
+    --panel-top: #141d2f;
+    --panel-bot: #0c1220;
+    --border: #24324d;
+    --border-hi: rgba(148, 163, 184, 0.22);
+    --text: #e2e8f0;
+    --muted: #8fa3bf;
+    --accent: #38bdf8;
+    --accent-glow: rgba(56, 189, 248, 0.32);
+    --coral: #fb7185;
+    --green: #34d399;
+    --purple: #a78bfa;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: radial-gradient(ellipse at 50% -10%, #13213c 0%, #070c17 50%, var(--bg) 100%);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 14px;
+    gap: 12px;
+    user-select: none;
+  }
+
+  .app {
+    width: 100%;
+    max-width: 1260px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  /* 3D Hardware Header */
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    background: linear-gradient(180deg, var(--panel-top) 0%, var(--panel-bot) 100%);
+    border: 1px solid var(--border);
+    border-top-color: var(--border-hi);
+    border-radius: 14px;
+    padding: 11px 16px;
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  }
+
+  .title-group { display: flex; align-items: center; gap: 11px; }
+
+  .logo-orb {
+    width: 15px; height: 15px; border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #e0f2fe, #38bdf8 55%, #0369a1 100%);
+    box-shadow: 0 0 14px var(--accent), inset 0 -2px 3px rgba(0,0,0,0.4);
+  }
+
+  h1 { font-size: 1.04rem; font-weight: 750; letter-spacing: 0.02em; }
+  .subtitle { font-size: 0.74rem; color: var(--muted); }
+
+  .telemetry { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+  .stat {
+    background: linear-gradient(180deg, #070b14 0%, #0d1525 100%);
+    border: 1px solid #1d2a42;
+    border-bottom-color: rgba(255,255,255,0.08);
+    border-radius: 9px;
+    padding: 5px 10px;
+    font-size: 0.76rem;
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    font-variant-numeric: tabular-nums;
+    box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.65);
+  }
+  .stat.hidden { display: none; }
+  .stat-label { color: var(--muted); font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.05em; }
+  .stat-val { font-weight: 700; color: var(--text); }
+  .stat-val.lift { color: var(--green); }
+  .stat-val.drag { color: var(--coral); }
+  .stat-val.re { color: var(--accent); }
+  .stat-val.fps { color: #fde047; }
+
+  .header-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+  /* Switch component for Show FPS */
+  .switch-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    background: rgba(7, 11, 20, 0.7);
+    border: 1px solid #24324d;
+    border-radius: 99px;
+    padding: 4px 10px 4px 7px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--text);
+    cursor: pointer;
+  }
+
+  .switch-track {
+    position: relative;
+    width: 32px;
+    height: 18px;
+    border-radius: 99px;
+    background: #1e293b;
+    border: 1px solid #334155;
+    transition: background 0.18s ease, border-color 0.18s ease;
+  }
+
+  .switch-thumb {
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: #cbd5e1;
+    transition: transform 0.18s ease, background 0.18s ease;
+  }
+
+  .switch-wrap input { display: none; }
+  .switch-wrap input:checked + .switch-track {
+    background: #0284c7;
+    border-color: #38bdf8;
+    box-shadow: 0 0 10px var(--accent-glow);
+  }
+  .switch-wrap input:checked + .switch-track .switch-thumb {
+    transform: translateX(14px);
+    background: #ffffff;
+  }
+
+  /* 3D Tactile Buttons */
+  button {
+    background: linear-gradient(180deg, #212f48 0%, #141e31 100%);
+    color: var(--text);
+    border: 1px solid #2e405e;
+    border-top-color: #415980;
+    border-radius: 8px;
+    padding: 7px 12px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    cursor: pointer;
+    box-shadow: 0 3px 6px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+    transition: transform 0.08s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+  }
+  button:hover:not(:disabled) {
+    background: linear-gradient(180deg, #293a59 0%, #1a263d 100%);
+    border-color: #4f6a96;
+  }
+  button:active:not(:disabled) {
+    transform: translateY(1px);
+    box-shadow: 0 1px 2px rgba(0,0,0,0.6), inset 0 2px 4px rgba(0,0,0,0.4);
+  }
+  button:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+  button.active {
+    background: linear-gradient(180deg, #0ea5e9 0%, #0369a1 100%);
+    border-color: #7dd3fc;
+    color: #fff;
+    box-shadow: 0 0 16px var(--accent-glow), 0 3px 8px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.35);
+  }
+  button.xr-mr {
+    background: linear-gradient(180deg, #10b981 0%, #047857 100%);
+    border-color: #6ee7b7;
+    color: #fff;
+    box-shadow: 0 0 14px rgba(16, 185, 129, 0.35), 0 3px 6px rgba(0,0,0,0.45);
+  }
+  button.xr-vr {
+    background: linear-gradient(180deg, #7c3aed 0%, #5b21b6 100%);
+    border-color: #c4b5fd;
+    color: #fff;
+    box-shadow: 0 0 14px rgba(124, 58, 237, 0.35), 0 3px 6px rgba(0,0,0,0.45);
+  }
+
+  /* XR Banner */
+  .xr-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    background: linear-gradient(90deg, rgba(16, 185, 129, 0.12) 0%, rgba(15, 23, 42, 0.9) 40%, rgba(124, 58, 237, 0.14) 100%);
+    border: 1px solid #263754;
+    border-radius: 12px;
+    padding: 10px 14px;
+  }
+
+  .xr-info {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    font-size: 0.78rem;
+  }
+  .xr-info strong { color: #f8fafc; font-size: 0.82rem; }
+  .xr-status { color: var(--muted); font-size: 0.74rem; }
+  .xr-btns { display: flex; flex-wrap: wrap; gap: 8px; }
+
+  /* 3D Recessed Glass Viewport */
+  .viewport-shell {
+    padding: 6px;
+    border-radius: 18px;
+    background: linear-gradient(180deg, #1a253b 0%, #0b101c 100%);
+    border: 1px solid #2a3a58;
+    border-top-color: rgba(255, 255, 255, 0.15);
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  }
+
+  .viewport-wrap {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 2.15 / 1;
+    min-height: 340px;
+    background: radial-gradient(circle at 50% 40%, #0d1629 0%, #04070f 85%);
+    border-radius: 12px;
+    overflow: hidden;
+    border: 1px solid #162033;
+  }
+
+  canvas#glCanvas, canvas#hudCanvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+  canvas#hudCanvas { pointer-events: none; }
+  canvas#glCanvas { touch-action: none; cursor: grab; }
+  canvas#glCanvas.dragging { cursor: grabbing; }
+  canvas#glCanvas.paint-mode { cursor: crosshair; }
+
+  .cam-bar {
+    position: absolute;
+    top: 10px; right: 10px;
+    display: flex; flex-wrap: wrap; gap: 5px;
+    padding: 5px;
+    background: rgba(8, 13, 24, 0.74);
+    backdrop-filter: blur(10px);
+    border: 1px solid rgba(148, 163, 184, 0.18);
+    border-radius: 10px;
+  }
+  .cam-bar button { padding: 4px 8px; font-size: 0.71rem; border-radius: 6px; }
+
+  .hud-badge {
+    position: absolute;
+    pointer-events: none;
+    background: rgba(7, 11, 20, 0.78);
+    backdrop-filter: blur(8px);
+    border: 1px solid rgba(148, 163, 184, 0.2);
+    border-radius: 9px;
+    padding: 6px 11px;
+    font-size: 0.73rem;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+  #hintHud { top: 10px; left: 10px; display: flex; align-items: center; gap: 8px; }
+  #fpsOverlay {
+    top: 46px; left: 10px;
+    color: #fde047;
+    font-weight: 700;
+    border-color: rgba(253, 224, 71, 0.35);
+  }
+  #fpsOverlay.hidden { display: none; }
+  #probeHud { bottom: 10px; left: 10px; display: flex; gap: 12px; opacity: 0; transition: opacity 0.15s ease; }
+  #probeHud span b { color: var(--text); }
+  #legendHud { bottom: 10px; right: 10px; display: flex; align-items: center; gap: 8px; }
+  .legend-bar { width: 92px; height: 8px; border-radius: 99px; border: 1px solid rgba(255,255,255,0.18); }
+
+  /* Controls Grid */
+  .controls {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 12px;
+  }
+
+  .card {
+    background: linear-gradient(180deg, var(--panel-top) 0%, var(--panel-bot) 100%);
+    border: 1px solid var(--border);
+    border-top-color: var(--border-hi);
+    border-radius: 13px;
+    padding: 13px 15px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  }
+  .card-title { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.09em; color: var(--muted); }
+  .btn-group { display: flex; flex-wrap: wrap; gap: 6px; }
+  .btn-group button { flex: 1 1 auto; padding: 6px 8px; font-size: 0.74rem; }
+
+  .slider-row { display: flex; flex-direction: column; gap: 5px; }
+  .slider-header { display: flex; justify-content: space-between; font-size: 0.76rem; }
+  .slider-header span:first-child { color: var(--muted); }
+  .slider-header span:last-child { font-weight: 700; font-variant-numeric: tabular-nums; }
+
+  input[type="range"] {
+    -webkit-appearance: none; appearance: none;
+    width: 100%; height: 6px; border-radius: 99px;
+    background: #080d17; border: 1px solid #1f2e47;
+    box-shadow: inset 0 2px 4px rgba(0,0,0,0.8); outline: none;
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none; appearance: none;
+    width: 15px; height: 15px; border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #e0f2fe, #38bdf8 60%, #0284c7 100%);
+    border: 1px solid #bae6fd; cursor: pointer;
+    box-shadow: 0 0 10px var(--accent-glow);
+  }
+
+  .toggles { display: flex; flex-wrap: wrap; gap: 12px; padding-top: 2px; }
+  label.toggle { display: flex; align-items: center; gap: 6px; font-size: 0.77rem; cursor: pointer; }
+  input[type="checkbox"] { accent-color: var(--accent); width: 14px; height: 14px; cursor: pointer; }
+  .tip { font-size: 0.72rem; color: var(--muted); line-height: 1.42; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="title-group">
+      <div class="logo-orb"></div>
+      <div>
+        <h1>WebXR 3D Fluid Dynamics Wind Tunnel</h1>
+        <div class="subtitle">Meta Quest 3 Ready &bull; Controllers &amp; Hand Tracking &bull; D2Q9 Navier–Stokes</div>
+      </div>
+    </div>
+
+    <div class="telemetry">
+      <div class="stat"><span class="stat-label">Re</span><span class="stat-val re" id="statRe">130</span></div>
+      <div class="stat"><span class="stat-label">Lift</span><span class="stat-val lift" id="statLift">0.00</span></div>
+      <div class="stat"><span class="stat-label">Drag</span><span class="stat-val drag" id="statDrag">0.00</span></div>
+      <div class="stat" id="statFpsWrap"><span class="stat-label">FPS</span><span class="stat-val fps" id="statFps">60</span></div>
+    </div>
+
+    <div class="header-actions">
+      <label class="switch-wrap" title="Toggle FPS counter on/off (also synced in VR/MR)">
+        <input type="checkbox" id="chkShowFps" checked />
+        <span class="switch-track"><span class="switch-thumb"></span></span>
+        <span>Show FPS</span>
+      </label>
+      <button id="btnPause" class="active">Pause</button>
+      <button id="btnReset">Reset Flow</button>
+    </div>
+  </header>
+
+  <!-- WebXR Entry Bar -->
+  <div class="xr-bar">
+    <div class="xr-info">
+      <strong>Meta Quest 3 Immersive Mode (Controllers &amp; Hand Gestures)</strong>
+      <span class="xr-status" id="xrStatus">Checking WebXR capabilities...</span>
+    </div>
+    <div class="xr-btns">
+      <button id="btnEnterAR" class="xr-mr" disabled>Enter MR (Passthrough)</button>
+      <button id="btnEnterVR" class="xr-vr" disabled>Enter VR</button>
+    </div>
+  </div>
+
+  <div class="viewport-shell">
+    <div class="viewport-wrap">
+      <canvas id="glCanvas"></canvas>
+      <canvas id="hudCanvas"></canvas>
+
+      <div id="hintHud" class="hud-badge">
+        <span style="color:#38bdf8;font-weight:700;">3D VIEW</span>
+        <span id="hintText">Drag to orbit &bull; Scroll to zoom &bull; Right-drag orbits anytime</span>
+      </div>
+      <div id="fpsOverlay" class="hud-badge">FPS: 60</div>
+
+      <div class="cam-bar" id="camBtns">
+        <button data-cam="iso" class="active">3D Angled</button>
+        <button data-cam="closeup">Close-Up</button>
+        <button data-cam="side">Side 2D</button>
+        <button data-cam="top">Top-Down</button>
+        <button id="btnAutoOrbit">Auto-Orbit</button>
+      </div>
+
+      <div id="probeHud" class="hud-badge">
+        <span>Speed: <b id="probeSpeed">0.00</b></span>
+        <span>Vorticity: <b id="probeCurl">0.00</b></span>
+        <span>Pressure: <b id="probePress">1.000</b></span>
+      </div>
+
+      <div id="legendHud" class="hud-badge">
+        <span id="legendMin">Low</span>
+        <div id="legendBar" class="legend-bar"></div>
+        <span id="legendMax">High</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="controls">
+    <div class="card">
+      <div class="card-title">3D Obstacle Presets</div>
+      <div class="btn-group" id="presetBtns">
+        <button data-preset="airfoil" class="active">3D Airfoil</button>
+        <button data-preset="cylinder">Cylinder</button>
+        <button data-preset="plate">Flat Plate</button>
+        <button data-preset="dual">Dual Cyl</button>
+        <button data-preset="venturi">Venturi</button>
+        <button data-preset="empty">Clear</button>
+      </div>
+      <div class="slider-row">
+        <div class="slider-header">
+          <span>Angle of Attack (Airfoil / Plate)</span>
+          <span id="valAoa">12&deg;</span>
+        </div>
+        <input type="range" id="sliderAoa" min="-35" max="35" step="1" value="12" />
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">3D Fluid Visualization</div>
+      <div class="btn-group" id="styleBtns">
+        <button data-style="volumetric" class="active">Volumetric Smoke</button>
+        <button data-style="relief">3D Relief Surface</button>
+      </div>
+      <div class="btn-group" id="modeBtns">
+        <button data-mode="hybrid" class="active">Smoke + Curl</button>
+        <button data-mode="dye">Dual Dye</button>
+        <button data-mode="curl">Vorticity</button>
+        <button data-mode="speed">Velocity</button>
+        <button data-mode="pressure">Pressure</button>
+      </div>
+      <div class="toggles">
+        <label class="toggle"><input type="checkbox" id="chkParticles" checked /> 3D Particles</label>
+        <label class="toggle"><input type="checkbox" id="chkForces" checked /> 3D Lift &amp; Drag</label>
+        <label class="toggle"><input type="checkbox" id="chkGlass" checked /> Glass Chamber</label>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Flow Parameters</div>
+      <div class="slider-row">
+        <div class="slider-header">
+          <span>Inlet Flow Speed (u&#8320;)</span>
+          <span id="valSpeed">0.095</span>
+        </div>
+        <input type="range" id="sliderSpeed" min="0.03" max="0.125" step="0.005" value="0.095" />
+      </div>
+      <div class="slider-row">
+        <div class="slider-header">
+          <span>Kinematic Viscosity (&nu;)</span>
+          <span id="valVisc">0.012</span>
+        </div>
+        <input type="range" id="sliderVisc" min="0.008" max="0.060" step="0.001" value="0.012" />
+      </div>
+      <div class="slider-row">
+        <div class="slider-header">
+          <span>3D Relief / Depth Intensity</span>
+          <span id="valRelief">1.0&times;</span>
+        </div>
+        <input type="range" id="sliderRelief" min="0.2" max="2.0" step="0.1" value="1.0" />
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Desktop / XR Brush Tool</div>
+      <div class="btn-group" id="toolBtns">
+        <button data-tool="orbit" class="active">Orbit 3D</button>
+        <button data-tool="draw">Draw 3D Wall</button>
+        <button data-tool="erase">Erase Wall</button>
+        <button data-tool="stir">Dye &amp; Stir</button>
+      </div>
+      <div class="slider-row">
+        <div class="slider-header">
+          <span>Brush Radius</span>
+          <span id="valBrush">4 cells</span>
+        </div>
+        <input type="range" id="sliderBrush" min="2" max="11" step="1" value="4" />
+      </div>
+      <div class="tip">In <b>Quest 3 XR</b>: Reach bare fingers straight into the smoke to stir, pinch inside the chamber to draw 3D walls, or hold Controller Grip to reposition the tunnel!</div>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  // =========================================================================
+  // 1. Fluid Simulation Grid & Parameters (Tuned for 72–90 Hz Quest 3 XR)
+  // =========================================================================
+  const NX = 200;
+  const NY = 80;
+  const N = NX * NY;
+  const STEPS_DESKTOP = 6;
+  const STEPS_XR = 4;
+
+  // Tunnel local 3D dimensions
+  const TW = 5.0, TH = 2.0, TD = 1.45;
+  const HALF_W = TW * 0.5, HALF_H = TH * 0.5, HALF_D = TD * 0.5;
+  const W0 = 4 / 9, WS = 1 / 9, WD = 1 / 36;
+
+  const n0  = new Float32Array(N);
+  const nE  = new Float32Array(N);
+  const nW  = new Float32Array(N);
+  const nN  = new Float32Array(N);
+  const nS  = new Float32Array(N);
+  const nNE = new Float32Array(N);
+  const nNW = new Float32Array(N);
+  const nSE = new Float32Array(N);
+  const nSW = new Float32Array(N);
+
+  const rho  = new Float32Array(N);
+  const ux   = new Float32Array(N);
+  const uy   = new Float32Array(N);
+  const curl = new Float32Array(N);
+  const barrier = new Uint8Array(N);
+
+  let dye1 = new Float32Array(N), dye2 = new Float32Array(N);
+  let dye1Tmp = new Float32Array(N), dye2Tmp = new Float32Array(N);
+  let dye1Back = new Float32Array(N), dye2Back = new Float32Array(N);
+  let dye1Out = new Float32Array(N), dye2Out = new Float32Array(N);
+
+  // App state
+  let u0 = 0.095;
+  let viscosity = 0.012;
+  let aoaDeg = 12;
+  let brushRadius = 4;
+  let reliefScale = 1.0;
+  let preset = "airfoil";
+  let visMode = "hybrid";
+  let style3D = "volumetric";
+  let tool = "orbit";       // desktop: orbit | draw | erase | stir
+  let xrTool = "stir";      // XR ray/pinch default: stir | draw | erase
+  let paused = false;
+  let showParticles = true;
+  let showForces = true;
+  let showGlass = true;
+  let showFps = true;
+  let currentFps = 60;
+  let userModifiedWall = false;
+
+  // Forces & obstacle stats
+  let smoothLift = 0, smoothDrag = 0;
+  let obstacleCx = NX * 0.25, obstacleCy = NY * 0.5;
+  let obstacleCharLen = 15, obstacleCellCount = 0;
+
+  // 3D Tracer Particles
+  const NUM_PARTICLES = 900;
+  const pX = new Float32Array(NUM_PARTICLES), pY = new Float32Array(NUM_PARTICLES), pZ = new Float32Array(NUM_PARTICLES);
+  const pPX = new Float32Array(NUM_PARTICLES), pPY = new Float32Array(NUM_PARTICLES), pPZ = new Float32Array(NUM_PARTICLES);
+  const pLife = new Float32Array(NUM_PARTICLES), pPhase = new Float32Array(NUM_PARTICLES);
+
+  function gxToWx(gx) { return (gx / NX - 0.5) * TW; }
+  function gyToWy(gy) { return (0.5 - gy / NY) * TH; }
+  function wxToGx(wx) { return (wx / TW + 0.5) * NX; }
+  function wyToGy(wy) { return (0.5 - wy / TH) * NY; }
+
+  // =========================================================================
+  // 2. WebGL (xrCompatible) & Vector / Matrix Math
+  // =========================================================================
+  const glCanvas = document.getElementById("glCanvas");
+  const hudCanvas = document.getElementById("hudCanvas");
+  const hudCtx = hudCanvas.getContext("2d");
+
+  const gl = glCanvas.getContext("webgl", {
+    antialias: true,
+    alpha: true,
+    xrCompatible: true,
+    powerPreference: "high-performance"
+  });
+  if (!gl) {
+    alert("WebGL is not supported in this browser.");
+    return;
+  }
+
+  // Desktop camera
+  const cam = {
+    yaw: -0.46, pitch: 0.30, dist: 5.55, tx: -0.05, ty: -0.04, tz: 0,
+    targetYaw: -0.46, targetPitch: 0.30, targetDist: 5.55, targetTx: -0.05, targetTy: -0.04,
+    autoOrbit: false, fov: (42 * Math.PI) / 180,
+    eye: [0, 0, 5], right: [1, 0, 0], up: [0, 1, 0], forward: [0, 0, -1],
+    viewProj: new Float32Array(16)
+  };
+
+  // XR Session & Placement State (real-world meters in local-floor space)
+  let xrSession = null;
+  let xrRefSpace = null;
+  let xrIsAR = false;
+  const xrTunnelPos = [0.0, 1.30, -1.25];
+  let xrTunnelScale = 0.33; // ~1.65m wide × 0.66m tall × 0.48m deep
+
+  // Floating 3D XR Control Panel transform (world meters, tilted 32 deg toward user)
+  const XR_PANEL_W = 1.18;
+  const XR_PANEL_H = 0.46;
+  const XR_PANEL_TILT = (-34 * Math.PI) / 180;
+  function getXrPanelPose() {
+    const cx = xrTunnelPos[0];
+    const cy = xrTunnelPos[1] - HALF_H * xrTunnelScale - 0.25;
+    const cz = xrTunnelPos[2] + 0.30;
+    const cT = Math.cos(XR_PANEL_TILT), sT = Math.sin(XR_PANEL_TILT);
+    // Panel rotated around X by XR_PANEL_TILT so top leans away, face aims up toward user
+    return {
+      center: [cx, cy, cz],
+      right:  [1, 0, 0],
+      up:     [0, cT, sT],
+      normal: [0, -sT, cT]
+    };
+  }
+
+  function resizeCanvases() {
+    if (xrSession) return;
+    const rect = glCanvas.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = Math.max(1, Math.round(rect.width * dpr));
+    const h = Math.max(1, Math.round(rect.height * dpr));
+    glCanvas.width = w; glCanvas.height = h;
+    hudCanvas.width = w; hudCanvas.height = h;
+    gl.viewport(0, 0, w, h);
+  }
+  window.addEventListener("resize", resizeCanvases);
+  resizeCanvases();
+
+  function vecNorm(v) { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0]/l, v[1]/l, v[2]/l]; }
+  function vecCross(a, b) { return [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]]; }
+  function vecDot(a, b) { return a[0]*b[0] + a[1]*b[1] + a[2]*b[2]; }
+
+  function mat4Perspective(fov, aspect, near, far) {
+    const f = 1 / Math.tan(fov * 0.5), nf = 1 / (near - far);
+    return new Float32Array([
+      f/aspect, 0, 0, 0,
+      0, f, 0, 0,
+      0, 0, (far+near)*nf, -1,
+      0, 0, 2*far*near*nf, 0
+    ]);
+  }
+
+  function mat4LookAt(eye, target, up) {
+    const z = vecNorm([eye[0]-target[0], eye[1]-target[1], eye[2]-target[2]]);
+    const x = vecNorm(vecCross(up, z));
+    const y = vecCross(z, x);
+    cam.right = x; cam.up = y; cam.forward = [-z[0], -z[1], -z[2]];
+    return new Float32Array([
+      x[0], y[0], z[0], 0,
+      x[1], y[1], z[1], 0,
+      x[2], y[2], z[2], 0,
+      -vecDot(x, eye), -vecDot(y, eye), -vecDot(z, eye), 1
+    ]);
+  }
+
+  function mat4Mul(a, b) {
+    const out = new Float32Array(16);
+    for (let c = 0; c < 4; c++) {
+      for (let r = 0; r < 4; r++) {
+        out[c*4+r] = a[r]*b[c*4] + a[4+r]*b[c*4+1] + a[8+r]*b[c*4+2] + a[12+r]*b[c*4+3];
+      }
+    }
+    return out;
+  }
+
+  function makeScaleTranslateMat(s, tx, ty, tz) {
+    return new Float32Array([
+      s, 0, 0, 0,
+      0, s, 0, 0,
+      0, 0, s, 0,
+      tx, ty, tz, 1
+    ]);
+  }
+
+  function updateDesktopCamera(dtSec) {
+    if (cam.autoOrbit) cam.targetYaw += dtSec * 0.24;
+    const ease = Math.min(1, dtSec * 8.5);
+    cam.yaw += (cam.targetYaw - cam.yaw) * ease;
+    cam.pitch += (cam.targetPitch - cam.pitch) * ease;
+    cam.dist += (cam.targetDist - cam.dist) * ease;
+    cam.tx += (cam.targetTx - cam.tx) * ease;
+    cam.ty += (cam.targetTy - cam.ty) * ease;
+
+    const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
+    const cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw);
+    cam.eye = [cam.tx + cam.dist * cp * sy, cam.ty + cam.dist * sp, cam.tz + cam.dist * cp * cy];
+
+    const aspect = glCanvas.width / Math.max(1, glCanvas.height);
+    cam.viewProj = mat4Mul(mat4Perspective(cam.fov, aspect, 0.1, 40.0), mat4LookAt(cam.eye, [cam.tx, cam.ty, cam.tz], [0, 1, 0]));
+  }
+
+  function projectToHud(wx, wy, wz) {
+    const m = cam.viewProj;
+    const cx = m[0]*wx + m[4]*wy + m[8]*wz + m[12];
+    const cy = m[1]*wx + m[5]*wy + m[9]*wz + m[13];
+    const cw = m[3]*wx + m[7]*wy + m[11]*wz + m[15];
+    if (cw <= 0.01) return null;
+    return [(cx/cw*0.5 + 0.5) * hudCanvas.width, (0.5 - cy/cw*0.5) * hudCanvas.height];
+  }
+
+  function raycastDesktopMidplane(clientX, clientY) {
+    const rect = glCanvas.getBoundingClientRect();
+    const ndcX = ((clientX - rect.left) / rect.width) * 2 - 1;
+    const ndcY = 1 - ((clientY - rect.top) / rect.height) * 2;
+    const aspect = rect.width / Math.max(1, rect.height);
+    const tanH = Math.tan(cam.fov * 0.5);
+    const dx = cam.forward[0] + cam.right[0]*ndcX*aspect*tanH + cam.up[0]*ndcY*tanH;
+    const dy = cam.forward[1] + cam.right[1]*ndcX*aspect*tanH + cam.up[1]*ndcY*tanH;
+    const dz = cam.forward[2] + cam.right[2]*ndcX*aspect*tanH + cam.up[2]*ndcY*tanH;
+    if (Math.abs(dz) < 1e-5) return null;
+    const t = -cam.eye[2] / dz;
+    if (t <= 0) return null;
+    const wx = cam.eye[0] + t * dx, wy = cam.eye[1] + t * dy;
+    if (wx < -HALF_W || wx > HALF_W || wy < -HALF_H || wy > HALF_H) return null;
+    return [wxToGx(wx), wyToGy(wy), wx, wy];
+  }
+
+  // =========================================================================
+  // 3. WebGL Shaders
+  // =========================================================================
+  function compileShader(type, src) {
+    const s = gl.createShader(type);
+    gl.shaderSource(s, src);
+    gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+    return s;
+  }
+  function createProgram(vs, fs) {
+    const p = gl.createProgram();
+    gl.attachShader(p, compileShader(gl.VERTEX_SHADER, vs));
+    gl.attachShader(p, compileShader(gl.FRAGMENT_SHADER, fs));
+    gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+    return p;
+  }
+
+  // Lit 3D Metallic Geometry
+  const progLit = createProgram(`
+    attribute vec3 aPos;
+    attribute vec3 aNorm;
+    uniform mat4 uViewProj;
+    varying vec3 vPos;
+    varying vec3 vNorm;
+    void main() {
+      vPos = aPos; vNorm = aNorm;
+      gl_Position = uViewProj * vec4(aPos, 1.0);
+    }
+  `, `
+    precision mediump float;
+    uniform vec3 uEye;
+    uniform vec3 uBaseColor;
+    uniform float uMetallic;
+    uniform float uAlpha;
+    varying vec3 vPos;
+    varying vec3 vNorm;
+    void main() {
+      vec3 N = normalize(vNorm);
+      vec3 V = normalize(uEye - vPos);
+      vec3 L1 = normalize(vec3(-0.45, 0.85, 0.72));
+      vec3 L2 = normalize(vec3(0.75, -0.35, -0.55));
+      float diff1 = max(dot(N, L1), 0.0);
+      float diff2 = max(dot(N, L2), 0.0);
+      float spec1 = pow(max(dot(N, normalize(L1 + V)), 0.0), mix(18.0, 56.0, uMetallic));
+      float fres = pow(1.0 - max(dot(N, V), 0.0), 3.0);
+      vec3 col = uBaseColor * (0.28 + diff1 * 0.88)
+               + vec3(0.85, 0.94, 1.0) * spec1 * (0.45 + 0.55 * uMetallic)
+               + vec3(0.18, 0.65, 0.95) * (diff2 * 0.35 + fres * 0.42);
+      gl_FragColor = vec4(col, uAlpha);
+    }
+  `);
+
+  // Colored Lines / Triangles / Points (Grid, Particles, 3D Arrows, XR Hands & Rays)
+  const progColor = createProgram(`
+    attribute vec3 aPos;
+    attribute vec4 aCol;
+    uniform mat4 uViewProj;
+    uniform float uPointSize;
+    varying vec4 vCol;
+    void main() {
+      vCol = aCol;
+      gl_Position = uViewProj * vec4(aPos, 1.0);
+      gl_PointSize = uPointSize;
+    }
+  `, `
+    precision mediump float;
+    varying vec4 vCol;
+    void main() { gl_FragColor = vCol; }
+  `);
+
+  // Textured 3D Quad (Floating XR UI Dashboard)
+  const progUi = createProgram(`
+    attribute vec3 aPos;
+    attribute vec2 aUV;
+    uniform mat4 uViewProj;
+    varying vec2 vUV;
+    void main() {
+      vUV = aUV;
+      gl_Position = uViewProj * vec4(aPos, 1.0);
+    }
+  `, `
+    precision mediump float;
+    uniform sampler2D uTex;
+    varying vec2 vUV;
+    void main() {
+      gl_FragColor = texture2D(uTex, vUV);
+    }
+  `);
+
+  // Volumetric 3D Smoke Slices
+  const progVol = createProgram(`
+    attribute vec3 aPos;
+    attribute vec2 aUV;
+    uniform mat4 uViewProj;
+    uniform float uSliceZ;
+    varying vec2 vUV;
+    void main() {
+      vUV = aUV;
+      gl_Position = uViewProj * vec4(aPos.xy, uSliceZ, 1.0);
+    }
+  `, `
+    precision mediump float;
+    uniform sampler2D uTexColor;
+    uniform sampler2D uTexData;
+    uniform float uSliceFrac;
+    uniform float uTime;
+    uniform float uDepthScale;
+    uniform float uAlphaGain;
+    varying vec2 vUV;
+    void main() {
+      vec4 data = texture2D(uTexData, vUV);
+      if (data.a > 0.45) discard;
+      float curlVal = (data.g - 0.5) * 2.0;
+      vec2 wobble = vec2(
+        sin(vUV.y * 18.0 + uTime * 2.0) * curlVal * 0.004 * uSliceFrac * uDepthScale,
+        cos(vUV.x * 24.0 - uTime * 2.2) * curlVal * 0.006 * uSliceFrac * uDepthScale
+      );
+      vec4 c = texture2D(uTexColor, clamp(vUV + wobble, 0.002, 0.998));
+      float depthProfile = 1.0 - 0.45 * (uSliceFrac * uSliceFrac);
+      float alpha = clamp(c.a * uAlphaGain * depthProfile, 0.0, 0.88);
+      if (alpha < 0.015) discard;
+      vec3 depthTint = mix(vec3(0.84, 0.94, 1.08), vec3(1.06, 1.02, 0.98), uSliceFrac * 0.5 + 0.5);
+      gl_FragColor = vec4(c.rgb * depthTint * (0.96 + 0.24 * depthProfile), alpha);
+    }
+  `);
+
+  // Sculpted 3D Relief Surface
+  const progRelief = createProgram(`
+    attribute vec3 aPos;
+    attribute vec2 aUV;
+    uniform mat4 uViewProj;
+    varying vec2 vUV;
+    varying vec3 vPos;
+    void main() {
+      vUV = aUV; vPos = aPos;
+      gl_Position = uViewProj * vec4(aPos, 1.0);
+    }
+  `, `
+    precision mediump float;
+    uniform sampler2D uTexColor;
+    uniform sampler2D uTexData;
+    uniform vec3 uEye;
+    uniform vec2 uTexel;
+    uniform float uReliefAmp;
+    varying vec2 vUV;
+    varying vec3 vPos;
+    void main() {
+      vec4 data = texture2D(uTexData, vUV);
+      if (data.a > 0.45) discard;
+      float hL = texture2D(uTexData, vUV - vec2(uTexel.x, 0.0)).r;
+      float hR = texture2D(uTexData, vUV + vec2(uTexel.x, 0.0)).r;
+      float hU = texture2D(uTexData, vUV - vec2(0.0, uTexel.y)).r;
+      float hD = texture2D(uTexData, vUV + vec2(0.0, uTexel.y)).r;
+      float slope = 11.0 * uReliefAmp;
+      vec3 N = normalize(vec3((hL - hR) * slope, (hD - hU) * slope, 1.0));
+      vec3 V = normalize(uEye - vPos);
+      if (dot(N, V) < 0.0) N = -N;
+      vec3 L1 = normalize(vec3(-0.35, 0.72, 0.78));
+      vec3 L2 = normalize(vec3(0.65, -0.4, 0.55));
+      float diff = max(dot(N, L1), 0.0) * 0.75 + max(dot(N, L2), 0.0) * 0.3;
+      float spec = pow(max(dot(N, normalize(L1 + V)), 0.0), 42.0);
+      float fres = pow(1.0 - max(dot(N, V), 0.0), 2.8);
+      vec4 base = texture2D(uTexColor, vUV);
+      vec3 col = base.rgb * (0.48 + 0.78 * diff) + vec3(0.85, 0.96, 1.0) * spec * 0.72 + vec3(0.15, 0.65, 1.0) * fres * 0.25;
+      gl_FragColor = vec4(col, 0.96);
+    }
+  `);
+
+  // Fresnel Glass Panes
+  const progGlass = createProgram(`
+    attribute vec3 aPos;
+    attribute vec3 aNorm;
+    uniform mat4 uViewProj;
+    varying vec3 vPos;
+    varying vec3 vNorm;
+    void main() {
+      vPos = aPos; vNorm = aNorm;
+      gl_Position = uViewProj * vec4(aPos, 1.0);
+    }
+  `, `
+    precision mediump float;
+    uniform vec3 uEye;
+    varying vec3 vPos;
+    varying vec3 vNorm;
+    void main() {
+      vec3 N = normalize(vNorm);
+      vec3 V = normalize(uEye - vPos);
+      float fres = pow(1.0 - abs(dot(N, V)), 3.2);
+      float sheen = smoothstep(0.65, 0.95, sin(vPos.x * 1.1 + vPos.y * 1.4)) * 0.035;
+      gl_FragColor = vec4(0.42, 0.78, 1.0, clamp(0.018 + fres * 0.14 + sheen, 0.0, 0.22));
+    }
+  `);
+
+  // =========================================================================
+  // 4. Textures & Buffers
+  // =========================================================================
+  function createTex() {
+    const t = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    return t;
+  }
+  const texColor = createTex();
+  const texData  = createTex();
+  const texUi    = createTex();
+  const colorBytes = new Uint8Array(N * 4);
+  const dataBytes  = new Uint8Array(N * 4);
+
+  const volQuadBuf = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, volQuadBuf);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([
+    -HALF_W,-HALF_H,0, 0,1,  HALF_W,-HALF_H,0, 1,1,  HALF_W, HALF_H,0, 1,0,
+    -HALF_W,-HALF_H,0, 0,1,  HALF_W, HALF_H,0, 1,0, -HALF_W, HALF_H,0, 0,0
+  ]), gl.STATIC_DRAW);
+
+  const REL_X = 100, REL_Y = 40;
+  const relVerts = new Float32Array((REL_X + 1) * (REL_Y + 1) * 5);
+  for (let j = 0; j <= REL_Y; j++) {
+    const v = j / REL_Y, wy = (0.5 - v) * TH;
+    for (let i = 0; i <= REL_X; i++) {
+      const u = i / REL_X, wx = (u - 0.5) * TW;
+      const idx = (j * (REL_X + 1) + i) * 5;
+      relVerts[idx] = wx; relVerts[idx+1] = wy; relVerts[idx+2] = 0;
+      relVerts[idx+3] = u; relVerts[idx+4] = v;
+    }
+  }
+  const relIndices = new Uint16Array(REL_X * REL_Y * 6);
+  let rPtr = 0;
+  for (let j = 0; j < REL_Y; j++) {
+    for (let i = 0; i < REL_X; i++) {
+      const a = j*(REL_X+1)+i, b = a+1, c = a+(REL_X+1), d = c+1;
+      relIndices[rPtr++] = a; relIndices[rPtr++] = c; relIndices[rPtr++] = b;
+      relIndices[rPtr++] = b; relIndices[rPtr++] = c; relIndices[rPtr++] = d;
+    }
+  }
+  const relVbo = gl.createBuffer();
+  const relIbo = gl.createBuffer();
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, relIbo);
+  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, relIndices, gl.STATIC_DRAW);
+
+  const partBuf = gl.createBuffer();
+  const partData = new Float32Array(NUM_PARTICLES * 2 * 7);
+  const obsBuf = gl.createBuffer();
+  let obsVertCount = 0;
+  const dynLineBuf = gl.createBuffer();
+  const dynTriBuf  = gl.createBuffer();
+  const uiQuadBuf  = gl.createBuffer();
+
+  // =========================================================================
+  // 5. Static 3D Wind Tunnel Frame, Grid & Glass Panes
+  // =========================================================================
+  function pushBox(arr, cx, cy, cz, sx, sy, sz) {
+    const hx = sx*0.5, hy = sy*0.5, hz = sz*0.5;
+    const faces = [
+      { n:[0,0,1],  v:[[-hx,-hy,hz],[hx,-hy,hz],[hx,hy,hz],[-hx,hy,hz]] },
+      { n:[0,0,-1], v:[[hx,-hy,-hz],[-hx,-hy,-hz],[-hx,hy,-hz],[hx,hy,-hz]] },
+      { n:[0,1,0],  v:[[-hx,hy,hz],[hx,hy,hz],[hx,hy,-hz],[-hx,hy,-hz]] },
+      { n:[0,-1,0], v:[[-hx,-hy,-hz],[hx,-hy,-hz],[hx,-hy,hz],[-hx,-hy,hz]] },
+      { n:[1,0,0],  v:[[hx,-hy,hz],[hx,-hy,-hz],[hx,hy,-hz],[hx,hy,hz]] },
+      { n:[-1,0,0], v:[[-hx,-hy,-hz],[-hx,-hy,hz],[-hx,hy,hz],[-hx,hy,-hz]] }
+    ];
+    for (const f of faces) {
+      const [p0,p1,p2,p3] = f.v;
+      for (const p of [p0,p1,p2,p0,p2,p3]) arr.push(cx+p[0], cy+p[1], cz+p[2], f.n[0], f.n[1], f.n[2]);
+    }
+  }
+
+  const frameArr = [];
+  const railT = 0.045;
+  for (const sy of [-HALF_H, HALF_H])
+    for (const sz of [-HALF_D, HALF_D])
+      pushBox(frameArr, 0, sy, sz, TW + railT*2, railT, railT);
+  for (const sx of [-HALF_W, HALF_W]) {
+    for (const sz of [-HALF_D, HALF_D]) pushBox(frameArr, sx, 0, sz, railT, TH, railT);
+    for (const sy of [-HALF_H, HALF_H]) pushBox(frameArr, sx, sy, 0, railT, railT, TD);
+  }
+  const floorY = -HALF_H - 0.34;
+  for (const sx of [-HALF_W + 0.35, HALF_W - 0.35])
+    for (const sz of [-HALF_D + 0.08, HALF_D - 0.08])
+      pushBox(frameArr, sx, -HALF_H - 0.17, sz, 0.09, 0.34, 0.09);
+
+  const frameBuf = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, frameBuf);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(frameArr), gl.STATIC_DRAW);
+  const frameVertCount = frameArr.length / 6;
+
+  // Floor grid (shown on desktop & VR, hidden in MR Passthrough) + inlet nozzles
+  const gridArr = [];
+  const nozzleArr = [];
+  function pushLine(target, x1, y1, z1, x2, y2, z2, r, g, b, a) {
+    target.push(x1,y1,z1, r,g,b,a, x2,y2,z2, r,g,b,a);
+  }
+  for (let gx = -4.6; gx <= 4.61; gx += 0.4) {
+    const f = Math.max(0.05, 0.24 - Math.abs(gx) * 0.042);
+    pushLine(gridArr, gx, floorY, -2.8, gx, floorY, 2.8, 0.22, 0.48, 0.78, f);
+  }
+  for (let gz = -2.8; gz <= 2.81; gz += 0.4) {
+    const f = Math.max(0.05, 0.24 - Math.abs(gz) * 0.068);
+    pushLine(gridArr, -4.6, floorY, gz, 4.6, floorY, gz, 0.22, 0.48, 0.78, f);
+  }
+  for (let r = 0; r < 9; r++) {
+    const gy = NY * 0.12 + (r / 8) * (NY * 0.76);
+    const wy = gyToWy(gy);
+    const up = gy < NY * 0.5;
+    const cr = up ? 0.15 : 0.98, cg = up ? 0.85 : 0.48, cb = up ? 0.98 : 0.55;
+    pushLine(nozzleArr, -HALF_W - 0.04, wy, -HALF_D*0.65, -HALF_W - 0.04, wy, HALF_D*0.65, cr, cg, cb, 0.75);
+    pushLine(nozzleArr, -HALF_W - 0.12, wy, 0, -HALF_W + 0.03, wy, 0, cr, cg, cb, 0.9);
+  }
+  const gridBuf = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, gridBuf);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(gridArr), gl.STATIC_DRAW);
+  const gridVertCount = gridArr.length / 7;
+
+  const nozzleBuf = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, nozzleBuf);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(nozzleArr), gl.STATIC_DRAW);
+  const nozzleVertCount = nozzleArr.length / 7;
+
+  function makeGlassBuf(v) {
+    const b = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, b);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(v), gl.STATIC_DRAW);
+    return b;
+  }
+  const glassFrontBuf = makeGlassBuf([-HALF_W,-HALF_H,HALF_D,0,0,1, HALF_W,-HALF_H,HALF_D,0,0,1, HALF_W,HALF_H,HALF_D,0,0,1, -HALF_W,-HALF_H,HALF_D,0,0,1, HALF_W,HALF_H,HALF_D,0,0,1, -HALF_W,HALF_H,HALF_D,0,0,1]);
+  const glassBackBuf  = makeGlassBuf([-HALF_W,-HALF_H,-HALF_D,0,0,-1, HALF_W,HALF_H,-HALF_D,0,0,-1, HALF_W,-HALF_H,-HALF_D,0,0,-1, -HALF_W,-HALF_H,-HALF_D,0,0,-1, -HALF_W,HALF_H,-HALF_D,0,0,-1, HALF_W,HALF_H,-HALF_D,0,0,-1]);
+  const glassTopBuf   = makeGlassBuf([-HALF_W,HALF_H,HALF_D,0,1,0, HALF_W,HALF_H,HALF_D,0,1,0, HALF_W,HALF_H,-HALF_D,0,1,0, -HALF_W,HALF_H,HALF_D,0,1,0, HALF_W,HALF_H,-HALF_D,0,1,0, -HALF_W,HALF_H,-HALF_D,0,1,0]);
+  const glassBotBuf   = makeGlassBuf([-HALF_W,-HALF_H,-HALF_D,0,-1,0, HALF_W,-HALF_H,-HALF_D,0,-1,0, HALF_W,-HALF_H,HALF_D,0,-1,0, -HALF_W,-HALF_H,-HALF_D,0,-1,0, HALF_W,-HALF_H,HALF_D,0,-1,0, -HALF_W,-HALF_H,HALF_D,0,-1,0]);
+
+  // =========================================================================
+  // 6. Floating 3D XR Control Panel (Canvas-Backed Interactive VR/MR Dashboard)
+  // =========================================================================
+  const uiCanvas = document.createElement("canvas");
+  uiCanvas.width = 1024;
+  uiCanvas.height = 400;
+  const uiCtx = uiCanvas.getContext("2d");
+  let uiDirty = true;
+  let hoveredBtnId = null;
+
+  // Buttons layout in normalized [0..1] panel UV coordinates
+  const xrButtons = [
+    // Row 1: Presets
+    { id:"pre_airfoil",  x:0.03, y:0.20, w:0.15, h:0.15, label:"3D Airfoil", active:()=>preset==="airfoil",  act:()=>selectPreset("airfoil") },
+    { id:"pre_cylinder", x:0.19, y:0.20, w:0.15, h:0.15, label:"Cylinder",   active:()=>preset==="cylinder", act:()=>selectPreset("cylinder") },
+    { id:"pre_plate",    x:0.35, y:0.20, w:0.14, h:0.15, label:"Flat Plate", active:()=>preset==="plate",    act:()=>selectPreset("plate") },
+    { id:"pre_dual",     x:0.50, y:0.20, w:0.14, h:0.15, label:"Dual Cyl",   active:()=>preset==="dual",     act:()=>selectPreset("dual") },
+    { id:"pre_venturi",  x:0.65, y:0.20, w:0.15, h:0.15, label:"Venturi",    active:()=>preset==="venturi",  act:()=>selectPreset("venturi") },
+    { id:"pre_empty",    x:0.81, y:0.20, w:0.16, h:0.15, label:"Clear Wall", active:()=>preset==="empty",    act:()=>selectPreset("empty") },
+
+    // Row 2: Visual Modes & 3D Style
+    { id:"mod_hybrid",   x:0.03, y:0.40, w:0.14, h:0.15, label:"Smoke+Curl", active:()=>visMode==="hybrid",   act:()=>selectMode("hybrid") },
+    { id:"mod_dye",      x:0.18, y:0.40, w:0.13, h:0.15, label:"Dual Dye",   active:()=>visMode==="dye",      act:()=>selectMode("dye") },
+    { id:"mod_curl",     x:0.32, y:0.40, w:0.13, h:0.15, label:"Vorticity",  active:()=>visMode==="curl",     act:()=>selectMode("curl") },
+    { id:"mod_speed",    x:0.46, y:0.40, w:0.13, h:0.15, label:"Velocity",   active:()=>visMode==="speed",    act:()=>selectMode("speed") },
+    { id:"mod_press",    x:0.60, y:0.40, w:0.13, h:0.15, label:"Pressure",   active:()=>visMode==="pressure", act:()=>selectMode("pressure") },
+    { id:"sty_toggle",   x:0.75, y:0.40, w:0.22, h:0.15, label:()=>style3D==="volumetric"?"Style: Volumetric":"Style: 3D Relief", active:()=>style3D==="relief", act:()=>selectStyle(style3D==="volumetric"?"relief":"volumetric") },
+
+    // Row 3: Tools & Angle of Attack
+    { id:"tl_stir",      x:0.03, y:0.60, w:0.17, h:0.15, label:"Tool: Dye & Stir", active:()=>xrTool==="stir",  act:()=>setXrTool("stir") },
+    { id:"tl_draw",      x:0.21, y:0.60, w:0.17, h:0.15, label:"Tool: Draw Wall",  active:()=>xrTool==="draw",  act:()=>setXrTool("draw") },
+    { id:"tl_erase",     x:0.39, y:0.60, w:0.16, h:0.15, label:"Tool: Erase",      active:()=>xrTool==="erase", act:()=>setXrTool("erase") },
+    { id:"aoa_dec",      x:0.57, y:0.60, w:0.12, h:0.15, label:"AoA -5°",          active:()=>false,            act:()=>setAoa(aoaDeg - 5) },
+    { id:"aoa_inc",      x:0.70, y:0.60, w:0.12, h:0.15, label:"AoA +5°",          active:()=>false,            act:()=>setAoa(aoaDeg + 5) },
+    { id:"fps_toggle",   x:0.83, y:0.60, w:0.14, h:0.15, label:()=>showFps?"FPS: ON":"FPS: OFF", active:()=>showFps, act:()=>setShowFps(!showFps) },
+
+    // Row 4: Playback, Toggles & Exit XR
+    { id:"act_pause",    x:0.03, y:0.80, w:0.16, h:0.15, label:()=>paused?"Resume":"Pause", active:()=>paused, act:()=>togglePause() },
+    { id:"act_reset",    x:0.20, y:0.80, w:0.16, h:0.15, label:"Reset Flow",       active:()=>false,          act:()=>resetFluid() },
+    { id:"act_part",     x:0.37, y:0.80, w:0.19, h:0.15, label:()=>showParticles?"Particles: ON":"Particles: OFF", active:()=>showParticles, act:()=>setParticles(!showParticles) },
+    { id:"act_force",    x:0.57, y:0.80, w:0.21, h:0.15, label:()=>showForces?"Lift/Drag: ON":"Lift/Drag: OFF",  active:()=>showForces,    act:()=>setForces(!showForces) },
+    { id:"act_exit",     x:0.80, y:0.80, w:0.17, h:0.15, label:"Exit XR",          active:()=>false,          act:()=>{ if (xrSession) xrSession.end(); }, danger:true }
+  ];
+
+  function roundRect(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x+r, y);
+    ctx.arcTo(x+w, y, x+w, y+h, r);
+    ctx.arcTo(x+w, y+h, x, y+h, r);
+    ctx.arcTo(x, y+h, x, y, r);
+    ctx.arcTo(x, y, x+w, y, r);
+    ctx.closePath();
+  }
+
+  function redrawXrPanel() {
+    const W = uiCanvas.width, H = uiCanvas.height;
+    uiCtx.clearRect(0, 0, W, H);
+
+    // Translucent 3D glass deck background
+    roundRect(uiCtx, 6, 6, W - 12, H - 12, 24);
+    const bgGrad = uiCtx.createLinearGradient(0, 0, 0, H);
+    bgGrad.addColorStop(0, "rgba(18, 28, 46, 0.92)");
+    bgGrad.addColorStop(1, "rgba(8, 13, 24, 0.94)");
+    uiCtx.fillStyle = bgGrad;
+    uiCtx.fill();
+    uiCtx.lineWidth = 3;
+    uiCtx.strokeStyle = "rgba(56, 189, 248, 0.45)";
+    uiCtx.stroke();
+
+    // Header telemetry bar inside XR panel
+    uiCtx.fillStyle = "#e2e8f0";
+    uiCtx.font = "700 24px -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif";
+    uiCtx.textAlign = "left";
+    uiCtx.textBaseline = "middle";
+    uiCtx.fillText("WIND TUNNEL XR CONSOLE", 32, 38);
+
+    const re = Math.round((u0 * obstacleCharLen) / viscosity);
+    const liftStr = (smoothLift * 100).toFixed(1);
+    const dragStr = (smoothDrag * 100).toFixed(1);
+    let statsText = `Re ${re}   |   AoA ${aoaDeg}°   |   Lift ${liftStr}   |   Drag ${dragStr}`;
+    if (showFps) statsText += `   |   FPS ${currentFps}`;
+
+    uiCtx.fillStyle = showFps ? "#7dd3fc" : "#94a3b8";
+    uiCtx.font = "700 20px monospace";
+    uiCtx.textAlign = "right";
+    uiCtx.fillText(statsText, W - 32, 38);
+
+    // Draw interactive buttons
+    for (const b of xrButtons) {
+      const bx = b.x * W, by = b.y * H, bw = b.w * W, bh = b.h * H;
+      const isAct = b.active();
+      const isHov = hoveredBtnId === b.id;
+
+      roundRect(uiCtx, bx, by, bw, bh, 12);
+      if (b.danger) {
+        uiCtx.fillStyle = isHov ? "#e11d48" : "#9f1239";
+      } else if (isAct) {
+        uiCtx.fillStyle = isHov ? "#38bdf8" : "#0284c7";
+      } else {
+        uiCtx.fillStyle = isHov ? "#2a3c5c" : "#162238";
+      }
+      uiCtx.fill();
+
+      uiCtx.lineWidth = isHov ? 3.5 : 2;
+      uiCtx.strokeStyle = isHov ? "#ffffff" : (isAct ? "#7dd3fc" : "#33486b");
+      uiCtx.stroke();
+
+      const lbl = typeof b.label === "function" ? b.label() : b.label;
+      uiCtx.fillStyle = "#f8fafc";
+      uiCtx.font = "700 18px -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif";
+      uiCtx.textAlign = "center";
+      uiCtx.textBaseline = "middle";
+      uiCtx.fillText(lbl, bx + bw * 0.5, by + bh * 0.5 + 1);
+    }
+
+    gl.bindTexture(gl.TEXTURE_2D, texUi);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, uiCanvas);
+    uiDirty = false;
+  }
+
+  function hitTestXrPanel(rayO, rayD) {
+    const p = getXrPanelPose();
+    const denom = vecDot(rayD, p.normal);
+    if (Math.abs(denom) < 1e-5) return null;
+    const diff = [p.center[0] - rayO[0], p.center[1] - rayO[1], p.center[2] - rayO[2]];
+    const t = vecDot(diff, p.normal) / denom;
+    if (t <= 0.02 || t > 5.0) return null;
+    const hit = [rayO[0] + rayD[0]*t, rayO[1] + rayD[1]*t, rayO[2] + rayD[2]*t];
+    const rel = [hit[0] - p.center[0], hit[1] - p.center[1], hit[2] - p.center[2]];
+    const px = vecDot(rel, p.right);
+    const py = vecDot(rel, p.up);
+    if (Math.abs(px) > XR_PANEL_W * 0.5 || Math.abs(py) > XR_PANEL_H * 0.5) return null;
+    const u = px / XR_PANEL_W + 0.5;
+    const v = 0.5 - py / XR_PANEL_H;
+    let btn = null;
+    for (const b of xrButtons) {
+      if (u >= b.x && u <= b.x + b.w && v >= b.y && v <= b.y + b.h) { btn = b; break; }
+    }
+    return { t, hit, u, v, btn };
+  }
+
+  // =========================================================================
+  // 7. Smooth Extruded 3D Obstacle Mesh Builder
+  // =========================================================================
+  function extrudePolygonTo(out, pts, zHalf, smoothNormals = true, centerOverride = null) {
+    let area2 = 0;
+    for (let i = 0; i < pts.length; i++) {
+      const a = pts[i], b = pts[(i + 1) % pts.length];
+      area2 += a[0] * b[1] - b[0] * a[1];
+    }
+    const poly = area2 < 0 ? pts.slice().reverse() : pts;
+    const len = poly.length;
+    let cx = 0, cy = 0;
+    if (centerOverride) { cx = centerOverride[0]; cy = centerOverride[1]; }
+    else { for (const p of poly) { cx += p[0]; cy += p[1]; } cx /= len; cy /= len; }
+
+    const edgeN = [];
+    for (let i = 0; i < len; i++) {
+      const a = poly[i], b = poly[(i + 1) % len];
+      const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1;
+      edgeN.push([dy / l, -dx / l]);
+    }
+    const vertN = [];
+    for (let i = 0; i < len; i++) {
+      if (smoothNormals) {
+        const nP = edgeN[(i - 1 + len) % len], nC = edgeN[i];
+        const nx = nP[0] + nC[0], ny = nP[1] + nC[1], l = Math.hypot(nx, ny) || 1;
+        vertN.push([nx / l, ny / l]);
+      } else vertN.push(edgeN[i]);
+    }
+    for (let i = 0; i < len; i++) {
+      const j = (i + 1) % len, a = poly[i], b = poly[j];
+      const na = smoothNormals ? vertN[i] : edgeN[i];
+      const nb = smoothNormals ? vertN[j] : edgeN[i];
+      out.push(
+        a[0],a[1],-zHalf, na[0],na[1],0,  b[0],b[1],-zHalf, nb[0],nb[1],0,  b[0],b[1],zHalf, nb[0],nb[1],0,
+        a[0],a[1],-zHalf, na[0],na[1],0,  b[0],b[1], zHalf, nb[0],nb[1],0,  a[0],a[1],zHalf, na[0],na[1],0,
+        cx,cy, zHalf, 0,0,1,  a[0],a[1], zHalf, 0,0,1,  b[0],b[1], zHalf, 0,0,1,
+        cx,cy,-zHalf, 0,0,-1, b[0],b[1],-zHalf, 0,0,-1, a[0],a[1],-zHalf, 0,0,-1
+      );
+    }
+  }
+
+  function makeCirclePoly(gx, gy, rGrid, segs = 48) {
+    const pts = [];
+    for (let i = 0; i < segs; i++) {
+      const th = (i / segs) * Math.PI * 2;
+      pts.push([gxToWx(gx + Math.cos(th) * rGrid), gyToWy(gy + Math.sin(th) * rGrid)]);
+    }
+    return pts;
+  }
+
+  function rebuildObstacleMesh() {
+    const verts = [];
+    const zHalf = HALF_D * 0.965;
+
+    if (!userModifiedWall && preset !== "empty") {
+      const cx = Math.floor(NX * 0.24), cy = Math.floor(NY * 0.5);
+      if (preset === "cylinder") {
+        extrudePolygonTo(verts, makeCirclePoly(cx, cy + 0.35, 7.2, 48), zHalf, true);
+      } else if (preset === "dual") {
+        extrudePolygonTo(verts, makeCirclePoly(cx - 3, cy - 11, 5.7, 40), zHalf, true);
+        extrudePolygonTo(verts, makeCirclePoly(cx + 10, cy + 11, 5.7, 40), zHalf, true);
+      } else if (preset === "airfoil") {
+        const chord = 40, m = 0.025, p = 0.4, t = 0.16;
+        const rad = (aoaDeg * Math.PI) / 180, cosA = Math.cos(rad), sinA = Math.sin(rad);
+        const pivotX = cx + 3, pivotY = cy, segs = 36, pts = [];
+        function airfoilPt(xc, side) {
+          const yt = 5*t*(0.2969*Math.sqrt(xc)-0.1260*xc-0.3516*xc**2+0.2843*xc**3-0.1015*xc**4);
+          const yc = xc < p ? (m/(p*p))*(2*p*xc-xc*xc) : (m/((1-p)*(1-p)))*((1-2*p)+2*p*xc-xc*xc);
+          const lx = (xc - 0.28)*chord, ly = -(yc + side*yt)*chord;
+          return [gxToWx(pivotX + lx*cosA - ly*sinA), gyToWy(pivotY + lx*sinA + ly*cosA)];
+        }
+        for (let i = 0; i <= segs; i++) pts.push(airfoilPt(0.5*(1 - Math.cos((i/segs)*Math.PI)), +1));
+        for (let i = segs - 1; i >= 1; i--) pts.push(airfoilPt(0.5*(1 - Math.cos((i/segs)*Math.PI)), -1));
+        extrudePolygonTo(verts, pts, zHalf, true, airfoilPt(0.42, 0));
+      } else if (preset === "plate") {
+        const halfLen = 13.5, halfThick = 1.8;
+        const rad = ((aoaDeg + 90) * Math.PI) / 180, cosA = Math.cos(rad), sinA = Math.sin(rad);
+        const pts = [[-halfLen,-halfThick],[halfLen,-halfThick],[halfLen,halfThick],[-halfLen,halfThick]].map(([lx, ly]) => [
+          gxToWx(cx + lx*cosA - ly*sinA), gyToWy(cy + lx*sinA + ly*cosA)
+        ]);
+        extrudePolygonTo(verts, pts, zHalf, false);
+      } else if (preset === "venturi") {
+        const xStart = 14, xEnd = NX - 16, step = 3;
+        function wallY(x) { const tt = (x - 74) / 32; return 4.5 + 19 * Math.exp(-tt * tt); }
+        for (const isTop of [true, false]) {
+          for (let x = xStart; x < xEnd; x += step) {
+            const x2 = Math.min(xEnd, x + step);
+            const wx1 = gxToWx(x), wx2 = gxToWx(x2);
+            const wyIn1 = isTop ? gyToWy(wallY(x)) : gyToWy(NY - 1 - wallY(x));
+            const wyIn2 = isTop ? gyToWy(wallY(x2)) : gyToWy(NY - 1 - wallY(x2));
+            const wyOut = isTop ? HALF_H * 0.99 : -HALF_H * 0.99;
+            const dx = wx2 - wx1, dy = wyIn2 - wyIn1, l = Math.hypot(dx, dy) || 1;
+            const nx = isTop ? dy/l : -dy/l, ny = isTop ? -dx/l : dx/l;
+            verts.push(
+              wx1,wyIn1,-zHalf,nx,ny,0, wx2,wyIn2,-zHalf,nx,ny,0, wx2,wyIn2,zHalf,nx,ny,0,
+              wx1,wyIn1,-zHalf,nx,ny,0, wx2,wyIn2, zHalf,nx,ny,0, wx1,wyIn1,zHalf,nx,ny,0,
+              wx1,wyIn1,zHalf,0,0,1, wx2,wyIn2,zHalf,0,0,1, wx2,wyOut,zHalf,0,0,1,
+              wx1,wyIn1,zHalf,0,0,1, wx2,wyOut,zHalf,0,0,1, wx1,wyOut,zHalf,0,0,1,
+              wx1,wyIn1,-zHalf,0,0,-1, wx2,wyOut,-zHalf,0,0,-1, wx2,wyIn2,-zHalf,0,0,-1,
+              wx1,wyIn1,-zHalf,0,0,-1, wx1,wyOut,-zHalf,0,0,-1, wx2,wyOut,-zHalf,0,0,-1
+            );
+          }
+        }
+      }
+    } else {
+      const dxW = TW / NX, dyW = TH / NY;
+      for (let y = 1; y < NY - 1; y++) {
+        for (let x = 1; x < NX - 1; x++) {
+          const i = y * NX + x;
+          if (!barrier[i]) continue;
+          const x0 = gxToWx(x), x1 = x0 + dxW, y0 = gyToWy(y + 1), y1 = y0 + dyW;
+          verts.push(
+            x0,y0,zHalf,0,0,1, x1,y0,zHalf,0,0,1, x1,y1,zHalf,0,0,1,
+            x0,y0,zHalf,0,0,1, x1,y1,zHalf,0,0,1, x0,y1,zHalf,0,0,1,
+            x0,y0,-zHalf,0,0,-1, x1,y1,-zHalf,0,0,-1, x1,y0,-zHalf,0,0,-1,
+            x0,y0,-zHalf,0,0,-1, x0,y1,-zHalf,0,0,-1, x1,y1,-zHalf,0,0,-1
+          );
+          const gxG = (barrier[i-NX+1]+2*barrier[i+1]+barrier[i+NX+1]) - (barrier[i-NX-1]+2*barrier[i-1]+barrier[i+NX-1]);
+          const gyG = (barrier[i+NX-1]+2*barrier[i+NX]+barrier[i+NX+1]) - (barrier[i-NX-1]+2*barrier[i-NX]+barrier[i-NX+1]);
+          const gl2 = Math.hypot(gxG, gyG) || 1, snx = -gxG/gl2, sny = gyG/gl2;
+          if (!barrier[i-1])  verts.push(x0,y0,-zHalf,snx,sny,0, x0,y0,zHalf,snx,sny,0, x0,y1,zHalf,snx,sny,0, x0,y0,-zHalf,snx,sny,0, x0,y1,zHalf,snx,sny,0, x0,y1,-zHalf,snx,sny,0);
+          if (!barrier[i+1])  verts.push(x1,y0,-zHalf,snx,sny,0, x1,y1,zHalf,snx,sny,0, x1,y0,zHalf,snx,sny,0, x1,y0,-zHalf,snx,sny,0, x1,y1,-zHalf,snx,sny,0, x1,y1,zHalf,snx,sny,0);
+          if (!barrier[i-NX]) verts.push(x0,y1,-zHalf,snx,sny,0, x0,y1,zHalf,snx,sny,0, x1,y1,zHalf,snx,sny,0, x0,y1,-zHalf,snx,sny,0, x1,y1,zHalf,snx,sny,0, x1,y1,-zHalf,snx,sny,0);
+          if (!barrier[i+NX]) verts.push(x0,y0,-zHalf,snx,sny,0, x1,y0,zHalf,snx,sny,0, x0,y0,zHalf,snx,sny,0, x0,y0,-zHalf,snx,sny,0, x1,y0,-zHalf,snx,sny,0, x1,y0,zHalf,snx,sny,0);
+        }
+      }
+    }
+    gl.bindBuffer(gl.ARRAY_BUFFER, obsBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(verts), gl.DYNAMIC_DRAW);
+    obsVertCount = verts.length / 6;
+  }
+
+  // =========================================================================
+  // 8. LBM Solver, Dye & Particles
+  // =========================================================================
+  function setEquilibrium(i, r, vx, vy) {
+    const u2 = vx*vx + vy*vy, base = 1 - 1.5*u2;
+    const vx3 = 3*vx, vy3 = 3*vy, vx2 = 4.5*vx*vx, vy2 = 4.5*vy*vy;
+    const uNE = vx-vy, uNW = -vx-vy, uSE = vx+vy, uSW = -vx+vy;
+    n0[i]  = W0*r*base;
+    nE[i]  = WS*r*(base + vx3 + vx2);
+    nW[i]  = WS*r*(base - vx3 + vx2);
+    nN[i]  = WS*r*(base - vy3 + vy2);
+    nS[i]  = WS*r*(base + vy3 + vy2);
+    nNE[i] = WD*r*(base + 3*uNE + 4.5*uNE*uNE);
+    nNW[i] = WD*r*(base + 3*uNW + 4.5*uNW*uNW);
+    nSE[i] = WD*r*(base + 3*uSE + 4.5*uSE*uSE);
+    nSW[i] = WD*r*(base + 3*uSW + 4.5*uSW*uSW);
+    rho[i] = r; ux[i] = vx; uy[i] = vy;
+  }
+
+  function respawnParticle(k, randomX = false) {
+    pX[k] = pPX[k] = randomX ? (2 + Math.random()*(NX - 6)) : (1 + Math.random()*2.5);
+    pY[k] = pPY[k] = 4 + Math.random()*(NY - 8);
+    pZ[k] = pPZ[k] = (Math.random()*2 - 1) * HALF_D * 0.78;
+    pLife[k] = 0.4 + Math.random() * 0.6;
+    pPhase[k] = Math.random() * Math.PI * 2;
+  }
+
+  function resetFluid() {
+    for (let y = 0; y < NY; y++) {
+      for (let x = 0; x < NX; x++) {
+        const i = y * NX + x;
+        const perturb = (x > 16 && x < 75) ? 0.0014 * Math.sin(y * 0.3) : 0;
+        if (barrier[i]) setEquilibrium(i, 1, 0, 0);
+        else setEquilibrium(i, 1, u0, perturb);
+        curl[i] = 0; dye1[i] = 0; dye2[i] = 0;
+      }
+    }
+    seedInletDye(true);
+    for (let k = 0; k < NUM_PARTICLES; k++) respawnParticle(k, true);
+    smoothLift = 0; smoothDrag = 0;
+  }
+
+  function computeObstacleStats() {
+    let sx = 0, sy = 0, count = 0, minY = NY, maxY = 0;
+    for (let y = 2; y < NY - 2; y++) {
+      for (let x = 2; x < NX - 2; x++) {
+        if (barrier[y * NX + x]) {
+          sx += x; sy += y; count++;
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
+        }
+      }
+    }
+    obstacleCellCount = count;
+    if (count > 0) {
+      obstacleCx = sx / count; obstacleCy = sy / count;
+      obstacleCharLen = Math.max(7, Math.min(34, maxY - minY + 1));
+    } else {
+      obstacleCx = NX * 0.25; obstacleCy = NY * 0.5; obstacleCharLen = 15;
+    }
+  }
+
+  function applyPreset(name, preserveFluid = false) {
+    preset = name;
+    userModifiedWall = false;
+    const oldBarrier = new Uint8Array(barrier);
+    barrier.fill(0);
+    const cx = Math.floor(NX * 0.24), cy = Math.floor(NY * 0.5);
+
+    if (name === "cylinder") {
+      const r = 7.2, offY = cy + 0.35;
+      for (let y = 2; y < NY - 2; y++)
+        for (let x = 2; x < NX - 2; x++)
+          if ((x - cx)**2 + (y - offY)**2 <= r*r) barrier[y*NX+x] = 1;
+    } else if (name === "airfoil") {
+      const chord = 40, m = 0.025, p = 0.4, t = 0.16;
+      const rad = (aoaDeg * Math.PI) / 180, cosA = Math.cos(rad), sinA = Math.sin(rad);
+      const pivotX = cx + 3, pivotY = cy;
+      for (let y = 2; y < NY - 2; y++) {
+        for (let x = 2; x < NX - 2; x++) {
+          const dx = x - pivotX, dy = y - pivotY;
+          const lx = dx*cosA + dy*sinA, ly = -dx*sinA + dy*cosA;
+          const xc = lx / chord + 0.28;
+          if (xc >= 0 && xc <= 1) {
+            const yt = 5*t*(0.2969*Math.sqrt(xc)-0.1260*xc-0.3516*xc**2+0.2843*xc**3-0.1015*xc**4);
+            const yc = xc < p ? (m/(p*p))*(2*p*xc-xc*xc) : (m/((1-p)*(1-p)))*((1-2*p)+2*p*xc-xc*xc);
+            if (Math.abs((-ly / chord) - yc) <= yt) barrier[y*NX+x] = 1;
+          }
+        }
+      }
+    } else if (name === "plate") {
+      const halfLen = 13.5, halfThick = 1.8;
+      const rad = ((aoaDeg + 90) * Math.PI) / 180, cosA = Math.cos(rad), sinA = Math.sin(rad);
+      for (let y = 2; y < NY - 2; y++) {
+        for (let x = 2; x < NX - 2; x++) {
+          const dx = x - cx, dy = y - cy;
+          if (Math.abs(dx*cosA + dy*sinA) <= halfLen && Math.abs(-dx*sinA + dy*cosA) <= halfThick) barrier[y*NX+x] = 1;
+        }
+      }
+    } else if (name === "dual") {
+      const r = 5.7;
+      for (let y = 2; y < NY - 2; y++)
+        for (let x = 2; x < NX - 2; x++)
+          if ((x-(cx-3))**2+(y-(cy-11))**2 <= r*r || (x-(cx+10))**2+(y-(cy+11))**2 <= r*r) barrier[y*NX+x] = 1;
+    } else if (name === "venturi") {
+      for (let x = 14; x < NX - 16; x++) {
+        const tt = (x - 74) / 32;
+        const wallH = Math.round(4.5 + 19 * Math.exp(-tt * tt));
+        for (let y = 1; y < wallH; y++) { barrier[y*NX+x] = 1; barrier[(NY-1-y)*NX+x] = 1; }
+      }
+    }
+
+    if (preserveFluid) {
+      for (let i = 0; i < N; i++) {
+        if (barrier[i] && !oldBarrier[i]) { dye1[i] = 0; dye2[i] = 0; ux[i] = 0; uy[i] = 0; }
+        else if (!barrier[i] && oldBarrier[i]) setEquilibrium(i, 1, u0 * 0.5, 0);
+      }
+    } else resetFluid();
+    computeObstacleStats();
+    rebuildObstacleMesh();
+    uiDirty = true;
+  }
+
+  function stepLBM() {
+    const omega = 1 / (3 * viscosity + 0.5), om1 = 1 - omega;
+    for (let y = 1; y < NY - 1; y++) {
+      const row = y * NX;
+      for (let x = 1; x < NX - 1; x++) {
+        const i = row + x;
+        if (barrier[i]) continue;
+        const f0=n0[i], fE=nE[i], fW=nW[i], fN=nN[i], fS=nS[i], fNE=nNE[i], fNW=nNW[i], fSE=nSE[i], fSW=nSW[i];
+        const r = f0+fE+fW+fN+fS+fNE+fNW+fSE+fSW;
+        if (!Number.isFinite(r) || r < 0.25 || r > 2.5) { setEquilibrium(i, 1, u0, 0); continue; }
+        const invR = 1 / r;
+        let vx = ((fE+fNE+fSE) - (fW+fNW+fSW)) * invR;
+        let vy = ((fS+fSE+fSW) - (fN+fNE+fNW)) * invR;
+        let u2 = vx*vx + vy*vy;
+        if (u2 > 0.055) { const s = Math.sqrt(0.055/u2); vx *= s; vy *= s; u2 = 0.055; }
+        rho[i] = r; ux[i] = vx; uy[i] = vy;
+
+        const base = 1 - 1.5*u2, vx3 = 3*vx, vy3 = 3*vy, vx2 = 4.5*vx*vx, vy2 = 4.5*vy*vy;
+        const uNE = vx-vy, uNW = -vx-vy, uSE = vx+vy, uSW = -vx+vy;
+        const w0r = W0*r, wsr = WS*r, wdr = WD*r;
+        n0[i]  = om1*f0  + omega*w0r*base;
+        nE[i]  = om1*fE  + omega*wsr*(base + vx3 + vx2);
+        nW[i]  = om1*fW  + omega*wsr*(base - vx3 + vx2);
+        nN[i]  = om1*fN  + omega*wsr*(base - vy3 + vy2);
+        nS[i]  = om1*fS  + omega*wsr*(base + vy3 + vy2);
+        nNE[i] = om1*fNE + omega*wdr*(base + 3*uNE + 4.5*uNE*uNE);
+        nNW[i] = om1*fNW + omega*wdr*(base + 3*uNW + 4.5*uNW*uNW);
+        nSE[i] = om1*fSE + omega*wdr*(base + 3*uSE + 4.5*uSE*uSE);
+        nSW[i] = om1*fSW + omega*wdr*(base + 3*uSW + 4.5*uSW*uSW);
+      }
+    }
+
+    for (let y = 0; y < NY - 1; y++) {
+      const row = y*NX, nr = (y+1)*NX;
+      for (let x = 0; x < NX; x++) nN[row+x] = nN[nr+x];
+      for (let x = 0; x < NX - 1; x++) nNW[row+x] = nNW[nr+x+1];
+      for (let x = NX - 1; x > 0; x--) nNE[row+x] = nNE[nr+x-1];
+    }
+    for (let y = NY - 1; y > 0; y--) {
+      const row = y*NX, pr = (y-1)*NX;
+      for (let x = 0; x < NX; x++) nS[row+x] = nS[pr+x];
+      for (let x = 0; x < NX - 1; x++) nSW[row+x] = nSW[pr+x+1];
+      for (let x = NX - 1; x > 0; x--) nSE[row+x] = nSE[pr+x-1];
+    }
+    for (let y = 0; y < NY; y++) {
+      const row = y*NX;
+      for (let x = NX - 1; x > 0; x--) nE[row+x] = nE[row+x-1];
+      for (let x = 0; x < NX - 1; x++) nW[row+x] = nW[row+x+1];
+    }
+
+    let fx = 0, fy = 0;
+    for (let y = 1; y < NY - 1; y++) {
+      const row = y * NX;
+      for (let x = 1; x < NX - 1; x++) {
+        const i = row + x;
+        if (!barrier[i]) continue;
+        const iW=i-1, iE=i+1, iN=i-NX, iS=i+NX, iNW=i-NX-1, iNE=i-NX+1, iSW=i+NX-1, iSE=i+NX+1;
+        if (!barrier[iW])  { const v = nE[i];  nW[iW]  = v; fx += 2*v; }
+        if (!barrier[iE])  { const v = nW[i];  nE[iE]  = v; fx -= 2*v; }
+        if (!barrier[iS])  { const v = nN[i];  nS[iS]  = v; fy -= 2*v; }
+        if (!barrier[iN])  { const v = nS[i];  nN[iN]  = v; fy += 2*v; }
+        if (!barrier[iSW]) { const v = nNE[i]; nSW[iSW] = v; fx += 2*v; fy -= 2*v; }
+        if (!barrier[iSE]) { const v = nNW[i]; nSE[iSE] = v; fx -= 2*v; fy -= 2*v; }
+        if (!barrier[iNW]) { const v = nSE[i]; nNW[iNW] = v; fx += 2*v; fy += 2*v; }
+        if (!barrier[iNE]) { const v = nSW[i]; nNE[iNE] = v; fx -= 2*v; fy += 2*v; }
+      }
+    }
+    smoothDrag = smoothDrag*0.94 + fx*0.06;
+    smoothLift = smoothLift*0.94 + (-fy)*0.06;
+
+    for (let y = 0; y < NY; y++) setEquilibrium(y*NX, 1, u0, 0);
+    for (let x = 1; x < NX - 1; x++) {
+      setEquilibrium(x, 1, u0, 0);
+      setEquilibrium((NY - 1)*NX + x, 1, u0, 0);
+    }
+    for (let y = 1; y < NY - 1; y++) {
+      const i = y*NX + (NX - 1), p = i - 1;
+      n0[i]=n0[p]; nE[i]=nE[p]; nW[i]=nW[p]; nN[i]=nN[p]; nS[i]=nS[p];
+      nNE[i]=nNE[p]; nNW[i]=nNW[p]; nSE[i]=nSE[p]; nSW[i]=nSW[p];
+      rho[i]=rho[p]; ux[i]=ux[p]; uy[i]=uy[p];
+    }
+  }
+
+  function computeCurl() {
+    for (let y = 1; y < NY - 1; y++) {
+      const row = y * NX;
+      for (let x = 1; x < NX - 1; x++) {
+        const i = row + x;
+        curl[i] = barrier[i] ? 0 : (uy[i+1] - uy[i-1]) - (ux[i+NX] - ux[i-NX]);
+      }
+    }
+  }
+
+  function sampleBilinear(field, x, y) {
+    if (x < 0) x = 0; else if (x > NX - 1.001) x = NX - 1.001;
+    if (y < 0) y = 0; else if (y > NY - 1.001) y = NY - 1.001;
+    const x0 = x | 0, y0 = y | 0, fx = x - x0, fy = y - y0, i00 = y0*NX + x0;
+    return (field[i00]*(1-fx) + field[i00+1]*fx)*(1-fy) + (field[i00+NX]*(1-fx) + field[i00+NX+1]*fx)*fy;
+  }
+
+  function advectSemiLag(src, dst, dt) {
+    for (let y = 1; y < NY - 1; y++) {
+      const row = y * NX;
+      for (let x = 1; x < NX - 1; x++) {
+        const i = row + x;
+        dst[i] = barrier[i] ? 0 : sampleBilinear(src, x - ux[i]*dt, y - uy[i]*dt);
+      }
+    }
+  }
+
+  function advectMacCormack(src, tmp, back, dst, dt) {
+    advectSemiLag(src, tmp, dt);
+    advectSemiLag(tmp, back, -dt);
+    for (let y = 1; y < NY - 1; y++) {
+      const row = y * NX;
+      for (let x = 1; x < NX - 1; x++) {
+        const i = row + x;
+        if (barrier[i]) { dst[i] = 0; continue; }
+        let sx = x - ux[i]*dt, sy = y - uy[i]*dt;
+        if (sx < 0) sx = 0; else if (sx > NX - 1.001) sx = NX - 1.001;
+        if (sy < 0) sy = 0; else if (sy > NY - 1.001) sy = NY - 1.001;
+        const idx0 = (sy|0)*NX + (sx|0);
+        const a = src[idx0], b = src[idx0+1], c = src[idx0+NX], d = src[idx0+NX+1];
+        let val = tmp[i] + 0.5*(src[i] - back[i]);
+        const mn = Math.min(a,b,c,d), mx = Math.max(a,b,c,d);
+        if (val < mn) val = mn; else if (val > mx) val = mx;
+        dst[i] = val * 0.9992;
+      }
+    }
+  }
+
+  function seedInletDye(fillStrip = false) {
+    const maxX = fillStrip ? 12 : 3, numRibbons = 9;
+    const topM = NY * 0.12, span = NY * 0.76;
+    for (let y = 2; y < NY - 2; y++) {
+      let intensity = 0;
+      for (let r = 0; r < numRibbons; r++) {
+        const ry = topM + (r / (numRibbons - 1)) * span;
+        const g = Math.exp(-((y - ry)**2) / 1.8);
+        if (g > intensity) intensity = g;
+      }
+      const upper = y < NY * 0.5;
+      for (let x = 0; x < maxX; x++) {
+        const i = y * NX + x;
+        if (barrier[i]) continue;
+        if (upper) dye1[i] = Math.max(dye1[i], intensity);
+        else dye2[i] = Math.max(dye2[i], intensity);
+      }
+    }
+  }
+
+  function updateDye(dt) {
+    seedInletDye(false);
+    advectMacCormack(dye1, dye1Tmp, dye1Back, dye1Out, dt);
+    advectMacCormack(dye2, dye2Tmp, dye2Back, dye2Out, dt);
+    let s = dye1; dye1 = dye1Out; dye1Out = s;
+    s = dye2; dye2 = dye2Out; dye2Out = s;
+  }
+
+  function updateParticles(dt, timeSec) {
+    for (let k = 0; k < NUM_PARTICLES; k++) {
+      const x = pX[k], y = pY[k], z = pZ[k];
+      pPX[k] = x; pPY[k] = y; pPZ[k] = z;
+      const vx1 = sampleBilinear(ux, x, y), vy1 = sampleBilinear(uy, x, y);
+      const vx2 = sampleBilinear(ux, x + vx1*dt*0.5, y + vy1*dt*0.5);
+      const vy2 = sampleBilinear(uy, x + vx1*dt*0.5, y + vy1*dt*0.5);
+      const cVal = sampleBilinear(curl, x, y);
+      const nx = x + vx2*dt, ny = y + vy2*dt;
+      let nz = z + Math.sin(timeSec*3.5 + pPhase[k] + x*0.18) * Math.min(0.06, Math.abs(cVal)*0.6) * reliefScale;
+      if (nz > HALF_D*0.88) nz = HALF_D*0.88; else if (nz < -HALF_D*0.88) nz = -HALF_D*0.88;
+      pLife[k] -= 0.0024;
+      const gx = nx|0, gy = ny|0;
+      if (nx < 1 || nx >= NX-2 || ny < 2 || ny >= NY-2 || pLife[k] <= 0 || barrier[gy*NX+gx]) respawnParticle(k, false);
+      else { pX[k] = nx; pY[k] = ny; pZ[k] = nz; }
+    }
+  }
+
+  function applyBrush(gx, gy, dx, dy, mode) {
+    const r = brushRadius, r2 = r*r;
+    const xMin = Math.max(2, Math.floor(gx - r)), xMax = Math.min(NX - 3, Math.ceil(gx + r));
+    const yMin = Math.max(2, Math.floor(gy - r)), yMax = Math.min(NY - 3, Math.ceil(gy + r));
+    let wallChanged = false;
+    for (let y = yMin; y <= yMax; y++) {
+      for (let x = xMin; x <= xMax; x++) {
+        const d2 = (x - gx)**2 + (y - gy)**2;
+        if (d2 > r2) continue;
+        const i = y * NX + x;
+        if (mode === "draw") {
+          if (!barrier[i]) { barrier[i] = 1; ux[i] = 0; uy[i] = 0; dye1[i] = 0; dye2[i] = 0; wallChanged = true; }
+        } else if (mode === "erase") {
+          if (barrier[i]) { barrier[i] = 0; setEquilibrium(i, 1, u0*0.6, 0); wallChanged = true; }
+        } else if (mode === "stir") {
+          if (barrier[i]) continue;
+          const fall = 1 - Math.sqrt(d2) / r;
+          if (gy < NY * 0.5) dye1[i] = Math.min(1.2, dye1[i] + 0.9*fall);
+          else dye2[i] = Math.min(1.2, dye2[i] + 0.9*fall);
+          let nvx = ux[i] + dx*0.018*fall, nvy = uy[i] + dy*0.018*fall;
+          const s2 = nvx*nvx + nvy*nvy;
+          if (s2 > 0.028) { const s = Math.sqrt(0.028/s2); nvx *= s; nvy *= s; }
+          setEquilibrium(i, rho[i] || 1, nvx, nvy);
+        }
+      }
+    }
+    if (wallChanged) {
+      userModifiedWall = true;
+      computeObstacleStats();
+      rebuildObstacleMesh();
+    }
+  }
+
+  function paintLine(x0, y0, x1, y1, mode) {
+    const dist = Math.hypot(x1 - x0, y1 - y0);
+    const steps = Math.max(1, Math.ceil(dist * 1.4));
+    const dx = x1 - x0, dy = y1 - y0;
+    for (let s = 0; s <= steps; s++) applyBrush(x0 + dx*(s/steps), y0 + dy*(s/steps), dx, dy, mode);
+  }
+
+  // =========================================================================
+  // 9. Upload Fluid Textures & Render Shared 3D Wind Tunnel Scene
+  // =========================================================================
+  function clamp255(v) { return v < 0 ? 0 : (v > 255 ? 255 : v | 0); }
+
+  function uploadFluidTextures() {
+    for (let i = 0; i < N; i++) {
+      const p = i * 4, isB = barrier[i], cVal = curl[i], spd = Math.hypot(ux[i], uy[i]);
+      const d1 = dye1[i], d2 = dye2[i];
+      let r = 8, g = 14, b = 26, a = 0, hN = 0.5;
+
+      if (visMode === "hybrid") {
+        const c = cVal * 28, pos = c > 0 ? Math.min(1, c) : 0, neg = c < 0 ? Math.min(1, -c) : 0;
+        const smk = Math.min(1.15, d1 + d2);
+        r = 12 + pos*170 + neg*10 + smk*215;
+        g = 18 + pos*45  + neg*95 + smk*232;
+        b = 30 + pos*65  + neg*185 + smk*250;
+        a = Math.min(1, smk*0.92 + (pos + neg)*0.52);
+        hN = 0.5 + Math.max(-0.48, Math.min(0.48, cVal*12 + (smk - 0.2)*0.22));
+      } else if (visMode === "dye") {
+        const s1 = Math.min(1.2, d1), s2 = Math.min(1.2, d2);
+        r = 10 + s1*28 + s2*252; g = 16 + s1*222 + s2*118; b = 28 + s1*252 + s2*130;
+        a = Math.min(1, (s1 + s2)*0.95);
+        hN = 0.5 + Math.max(-0.48, Math.min(0.48, (s1 - s2)*0.34 + cVal*10));
+      } else if (visMode === "curl") {
+        const c = cVal * 34;
+        if (c >= 0) { const t = Math.min(1, c); r = 12+t*243; g = 14+Math.pow(t,1.4)*165; b = 26+Math.pow(t,2.8)*90; a = 0.08+t*0.92; }
+        else { const t = Math.min(1,-c); r = 12+Math.pow(t,2.5)*80; g = 14+Math.pow(t,1.15)*198; b = 26+t*229; a = 0.08+t*0.92; }
+        hN = 0.5 + Math.max(-0.49, Math.min(0.49, cVal*17));
+      } else if (visMode === "speed") {
+        const t = Math.min(1, spd / (u0 * 1.85));
+        if (t < 0.33) { const u=t/0.33; r=10+u*92; g=12+u*20; b=34+u*118; }
+        else if (t < 0.66) { const u=(t-0.33)/0.33; r=102+u*136; g=32+u*78; b=152-u*82; }
+        else { const u=(t-0.66)/0.34; r=238+u*17; g=110+u*140; b=70+u*140; }
+        a = 0.16 + t*0.84; hN = 0.1 + t*0.85;
+      } else {
+        const dp = (rho[i] - 1.0) * 60;
+        if (dp >= 0) { const t=Math.min(1,dp); r=18+t*237; g=24+t*148; b=38-t*14; a=0.12+t*0.88; }
+        else { const t=Math.min(1,-dp); r=18-t*6; g=24+t*180; b=38+t*217; a=0.12+t*0.88; }
+        hN = 0.5 + Math.max(-0.48, Math.min(0.48, (rho[i] - 1.0)*24));
+      }
+      colorBytes[p] = clamp255(r); colorBytes[p+1] = clamp255(g); colorBytes[p+2] = clamp255(b);
+      colorBytes[p+3] = isB ? 0 : clamp255(a*255);
+      dataBytes[p] = clamp255(hN*255);
+      dataBytes[p+1] = clamp255((0.5 + Math.max(-0.5, Math.min(0.5, cVal*12)))*255);
+      dataBytes[p+2] = clamp255(Math.min(1, spd/(u0*2))*255);
+      dataBytes[p+3] = isB ? 255 : 0;
+    }
+
+    gl.bindTexture(gl.TEXTURE_2D, texColor);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, NX, NY, 0, gl.RGBA, gl.UNSIGNED_BYTE, colorBytes);
+    gl.bindTexture(gl.TEXTURE_2D, texData);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, NX, NY, 0, gl.RGBA, gl.UNSIGNED_BYTE, dataBytes);
+
+    if (style3D === "relief") {
+      const amp = 0.56 * reliefScale;
+      for (let j = 0; j <= REL_Y; j++) {
+        const gy = Math.min(NY - 1, Math.round((j/REL_Y)*(NY - 1)));
+        for (let i = 0; i <= REL_X; i++) {
+          const gx = Math.min(NX - 1, Math.round((i/REL_X)*(NX - 1)));
+          relVerts[(j*(REL_X+1)+i)*5 + 2] = (dataBytes[(gy*NX+gx)*4]/255 - 0.5) * 2.0 * amp;
+        }
+      }
+      gl.bindBuffer(gl.ARRAY_BUFFER, relVbo);
+      gl.bufferData(gl.ARRAY_BUFFER, relVerts, gl.DYNAMIC_DRAW);
+    }
+  }
+
+  function drawLitBuffer(buf, count, viewProj, eye, baseColor, metallic) {
+    gl.useProgram(progLit);
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    const lp = gl.getAttribLocation(progLit, "aPos"), ln = gl.getAttribLocation(progLit, "aNorm");
+    gl.enableVertexAttribArray(lp); gl.enableVertexAttribArray(ln);
+    gl.vertexAttribPointer(lp, 3, gl.FLOAT, false, 24, 0);
+    gl.vertexAttribPointer(ln, 3, gl.FLOAT, false, 24, 12);
+    gl.uniformMatrix4fv(gl.getUniformLocation(progLit, "uViewProj"), false, viewProj);
+    gl.uniform3fv(gl.getUniformLocation(progLit, "uEye"), eye);
+    gl.uniform3fv(gl.getUniformLocation(progLit, "uBaseColor"), baseColor);
+    gl.uniform1f(gl.getUniformLocation(progLit, "uMetallic"), metallic);
+    gl.uniform1f(gl.getUniformLocation(progLit, "uAlpha"), 1.0);
+    gl.drawArrays(gl.TRIANGLES, 0, count);
+    gl.disableVertexAttribArray(lp); gl.disableVertexAttribArray(ln);
+  }
+
+  function drawColoredPrim(buf, count, mode, viewProj, pointSize = 8.0) {
+    if (count <= 0) return;
+    gl.useProgram(progColor);
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    const lp = gl.getAttribLocation(progColor, "aPos"), lc = gl.getAttribLocation(progColor, "aCol");
+    gl.enableVertexAttribArray(lp); gl.enableVertexAttribArray(lc);
+    gl.vertexAttribPointer(lp, 3, gl.FLOAT, false, 28, 0);
+    gl.vertexAttribPointer(lc, 4, gl.FLOAT, false, 28, 12);
+    gl.uniformMatrix4fv(gl.getUniformLocation(progColor, "uViewProj"), false, viewProj);
+    gl.uniform1f(gl.getUniformLocation(progColor, "uPointSize"), pointSize);
+    gl.drawArrays(mode, 0, count);
+    gl.disableVertexAttribArray(lp); gl.disableVertexAttribArray(lc);
+  }
+
+  function drawGlassPane(buf) {
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    const lp = gl.getAttribLocation(progGlass, "aPos"), ln = gl.getAttribLocation(progGlass, "aNorm");
+    gl.enableVertexAttribArray(lp); gl.enableVertexAttribArray(ln);
+    gl.vertexAttribPointer(lp, 3, gl.FLOAT, false, 24, 0);
+    gl.vertexAttribPointer(ln, 3, gl.FLOAT, false, 24, 12);
+    gl.drawArrays(gl.TRIANGLES, 0, 6);
+    gl.disableVertexAttribArray(lp); gl.disableVertexAttribArray(ln);
+  }
+
+  // Builds true 3D Lift & Drag arrows directly in WebGL (works in stereo VR/MR & Desktop!)
+  function push3DArrow(tris, x1, y1, z1, x2, y2, z2, r, g, b, a) {
+    const dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy);
+    if (len < 0.04) return;
+    const uxA = dx / len, uyA = dy / len;
+    const px = -uyA, py = uxA;
+    const shaftW = 0.022, headW = 0.068, headL = Math.min(0.16, len * 0.42);
+    const sx = x2 - uxA * headL, sy = y2 - uyA * headL;
+
+    const addV = (x, y, z) => tris.push(x, y, z, r, g, b, a);
+    // Shaft quad
+    addV(x1+px*shaftW, y1+py*shaftW, z1); addV(x1-px*shaftW, y1-py*shaftW, z1); addV(sx-px*shaftW, sy-py*shaftW, z1);
+    addV(x1+px*shaftW, y1+py*shaftW, z1); addV(sx-px*shaftW, sy-py*shaftW, z1); addV(sx+px*shaftW, sy+py*shaftW, z1);
+    // Arrowhead triangle
+    addV(sx+px*headW, sy+py*headW, z1); addV(sx-px*headW, sy-py*headW, z1); addV(x2, y2, z2);
+  }
+
+  function renderTunnelScene(tunnelViewProj, eyeLocal, timeSec, isXR) {
+    gl.enable(gl.DEPTH_TEST);
+    gl.depthMask(true);
+    gl.disable(gl.BLEND);
+
+    // 1. Structural wind tunnel rails
+    drawLitBuffer(frameBuf, frameVertCount, tunnelViewProj, eyeLocal, [0.24, 0.30, 0.40], 0.72);
+
+    // 2. Gleaming 3D metallic obstacle
+    if (obsVertCount > 0) {
+      drawLitBuffer(obsBuf, obsVertCount, tunnelViewProj, eyeLocal, [0.62, 0.70, 0.80], 0.92);
+    }
+
+    // 3. Floor perspective grid (skip in MR Passthrough so real floor shows!) & Inlet nozzles
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    if (!xrIsAR) drawColoredPrim(gridBuf, gridVertCount, gl.LINES, tunnelViewProj);
+    drawColoredPrim(nozzleBuf, nozzleVertCount, gl.LINES, tunnelViewProj);
+
+    // 4. Fluid Visualization (Volumetric Slices OR Sculpted 3D Relief)
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, texColor);
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D, texData);
+
+    if (style3D === "relief") {
+      gl.depthMask(true);
+      gl.useProgram(progRelief);
+      gl.bindBuffer(gl.ARRAY_BUFFER, relVbo);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, relIbo);
+      const rp = gl.getAttribLocation(progRelief, "aPos"), ru = gl.getAttribLocation(progRelief, "aUV");
+      gl.enableVertexAttribArray(rp); gl.enableVertexAttribArray(ru);
+      gl.vertexAttribPointer(rp, 3, gl.FLOAT, false, 20, 0);
+      gl.vertexAttribPointer(ru, 2, gl.FLOAT, false, 20, 12);
+      gl.uniformMatrix4fv(gl.getUniformLocation(progRelief, "uViewProj"), false, tunnelViewProj);
+      gl.uniform3fv(gl.getUniformLocation(progRelief, "uEye"), eyeLocal);
+      gl.uniform1i(gl.getUniformLocation(progRelief, "uTexColor"), 0);
+      gl.uniform1i(gl.getUniformLocation(progRelief, "uTexData"), 1);
+      gl.uniform2f(gl.getUniformLocation(progRelief, "uTexel"), 1/NX, 1/NY);
+      gl.uniform1f(gl.getUniformLocation(progRelief, "uReliefAmp"), reliefScale);
+      gl.drawElements(gl.TRIANGLES, relIndices.length, gl.UNSIGNED_SHORT, 0);
+      gl.disableVertexAttribArray(rp); gl.disableVertexAttribArray(ru);
+    } else {
+      gl.depthMask(false);
+      gl.useProgram(progVol);
+      gl.bindBuffer(gl.ARRAY_BUFFER, volQuadBuf);
+      const vp = gl.getAttribLocation(progVol, "aPos"), vu = gl.getAttribLocation(progVol, "aUV");
+      gl.enableVertexAttribArray(vp); gl.enableVertexAttribArray(vu);
+      gl.vertexAttribPointer(vp, 3, gl.FLOAT, false, 20, 0);
+      gl.vertexAttribPointer(vu, 2, gl.FLOAT, false, 20, 12);
+      gl.uniformMatrix4fv(gl.getUniformLocation(progVol, "uViewProj"), false, tunnelViewProj);
+      gl.uniform1i(gl.getUniformLocation(progVol, "uTexColor"), 0);
+      gl.uniform1i(gl.getUniformLocation(progVol, "uTexData"), 1);
+      gl.uniform1f(gl.getUniformLocation(progVol, "uTime"), timeSec);
+      gl.uniform1f(gl.getUniformLocation(progVol, "uDepthScale"), reliefScale);
+
+      const numSlices = isXR ? 5 : 7;
+      gl.uniform1f(gl.getUniformLocation(progVol, "uAlphaGain"), isXR ? 0.54 : 0.42);
+      const uSliceZ = gl.getUniformLocation(progVol, "uSliceZ");
+      const uSliceFrac = gl.getUniformLocation(progVol, "uSliceFrac");
+      const frontToBack = eyeLocal[2] < 0;
+      for (let s = 0; s < numSlices; s++) {
+        const idx = frontToBack ? (numSlices - 1 - s) : s;
+        const frac = (idx / (numSlices - 1)) * 2 - 1;
+        gl.uniform1f(uSliceZ, frac * HALF_D * 0.72 * Math.min(1.25, 0.55 + 0.45 * reliefScale));
+        gl.uniform1f(uSliceFrac, frac);
+        gl.drawArrays(gl.TRIANGLES, 0, 6);
+      }
+      gl.disableVertexAttribArray(vp); gl.disableVertexAttribArray(vu);
+    }
+
+    // 5. 3D Glowing Tracer Particle Streaks
+    if (showParticles) {
+      let ptrP = 0, countSegs = 0;
+      for (let k = 0; k < NUM_PARTICLES; k++) {
+        const dx = pX[k] - pPX[k], dy = pY[k] - pPY[k];
+        if (dx*dx + dy*dy > 16) continue;
+        const x0 = gxToWx(pPX[k]), y0 = gyToWy(pPY[k]), z0 = pPZ[k];
+        const x1 = gxToWx(pX[k]),  y1 = gyToWy(pY[k]),  z1 = pZ[k];
+        const alpha = Math.min(0.88, pLife[k]*0.95), up = pY[k] < NY*0.5;
+        const r = visMode === "dye" ? (up ? 0.35 : 1.0) : 0.78;
+        const g = visMode === "dye" ? (up ? 0.92 : 0.62) : 0.94;
+        const b = visMode === "dye" ? (up ? 1.0 : 0.68) : 1.0;
+        partData[ptrP++]=x0; partData[ptrP++]=y0; partData[ptrP++]=z0; partData[ptrP++]=r; partData[ptrP++]=g; partData[ptrP++]=b; partData[ptrP++]=0.05;
+        partData[ptrP++]=x1; partData[ptrP++]=y1; partData[ptrP++]=z1; partData[ptrP++]=r; partData[ptrP++]=g; partData[ptrP++]=b; partData[ptrP++]=alpha;
+        countSegs += 2;
+      }
+      gl.depthMask(false);
+      gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
+      gl.bindBuffer(gl.ARRAY_BUFFER, partBuf);
+      gl.bufferData(gl.ARRAY_BUFFER, partData.subarray(0, ptrP), gl.DYNAMIC_DRAW);
+      drawColoredPrim(partBuf, countSegs, gl.LINES, tunnelViewProj);
+      gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    }
+
+    // 6. Real WebGL 3D Lift & Drag Arrows (visible in both VR/MR stereo & Desktop)
+    if (showForces && obstacleCellCount > 8 && preset !== "venturi") {
+      const owx = gxToWx(obstacleCx), owy = gyToWy(obstacleCy);
+      const owz = (eyeLocal[2] >= 0 ? 1 : -1) * (HALF_D * 1.015);
+      const forceScale = 1.65 / Math.max(0.015, u0 * u0 * 14);
+      const liftW = Math.max(-0.95, Math.min(0.95, smoothLift * forceScale));
+      const dragW = Math.max(-0.95, Math.min(0.95, smoothDrag * forceScale));
+
+      const arrowTris = [];
+      push3DArrow(arrowTris, owx, owy, owz, owx + dragW, owy, owz, 0.98, 0.44, 0.52, 0.95);
+      push3DArrow(arrowTris, owx, owy, owz, owx, owy + liftW, owz, 0.20, 0.85, 0.62, 0.95);
+      if (arrowTris.length > 0) {
+        gl.depthMask(false);
+        gl.bindBuffer(gl.ARRAY_BUFFER, dynTriBuf);
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(arrowTris), gl.DYNAMIC_DRAW);
+        drawColoredPrim(dynTriBuf, arrowTris.length / 7, gl.TRIANGLES, tunnelViewProj);
+      }
+    }
+
+    // 7. Subtle Fresnel Glass Wind Tunnel Panes
+    if (showGlass) {
+      gl.depthMask(false);
+      gl.useProgram(progGlass);
+      gl.uniformMatrix4fv(gl.getUniformLocation(progGlass, "uViewProj"), false, tunnelViewProj);
+      gl.uniform3fv(gl.getUniformLocation(progGlass, "uEye"), eyeLocal);
+      if (eyeLocal[2] >= 0) {
+        drawGlassPane(glassBackBuf); drawGlassPane(glassBotBuf); drawGlassPane(glassTopBuf); drawGlassPane(glassFrontBuf);
+      } else {
+        drawGlassPane(glassFrontBuf); drawGlassPane(glassBotBuf); drawGlassPane(glassTopBuf); drawGlassPane(glassBackBuf);
+      }
+    }
+
+    gl.depthMask(true);
+  }
+
+  // =========================================================================
+  // 10. WebXR Controllers, Hand Tracking & 3D Floating UI Rendering
+  // =========================================================================
+  const xrInputPrev = new Map(); // Per inputSource state (prev pinch/trigger, prev pos, prev grid)
+  const xrVisualLines = [];      // Dynamic 3D laser rays & hand skeleton bones
+  const xrVisualPoints = [];     // Dynamic 3D fingertips & hit reticles
+
+  const HAND_BONES = [
+    ["wrist","thumb-metacarpal"],["thumb-metacarpal","thumb-phalanx-proximal"],["thumb-phalanx-proximal","thumb-phalanx-distal"],["thumb-phalanx-distal","thumb-tip"],
+    ["wrist","index-finger-metacarpal"],["index-finger-metacarpal","index-finger-phalanx-proximal"],["index-finger-phalanx-proximal","index-finger-phalanx-intermediate"],["index-finger-phalanx-intermediate","index-finger-phalanx-distal"],["index-finger-phalanx-distal","index-finger-tip"],
+    ["wrist","middle-finger-metacarpal"],["middle-finger-metacarpal","middle-finger-phalanx-proximal"],["middle-finger-phalanx-proximal","middle-finger-phalanx-intermediate"],["middle-finger-phalanx-intermediate","middle-finger-phalanx-distal"],["middle-finger-phalanx-distal","middle-finger-tip"],
+    ["wrist","ring-finger-metacarpal"],["ring-finger-metacarpal","ring-finger-phalanx-proximal"],["ring-finger-phalanx-proximal","ring-finger-phalanx-intermediate"],["ring-finger-phalanx-intermediate","ring-finger-phalanx-distal"],["ring-finger-phalanx-distal","ring-finger-tip"],
+    ["wrist","pinky-finger-metacarpal"],["pinky-finger-metacarpal","pinky-finger-phalanx-proximal"],["pinky-finger-phalanx-proximal","pinky-finger-phalanx-intermediate"],["pinky-finger-phalanx-intermediate","pinky-finger-phalanx-distal"],["pinky-finger-phalanx-distal","pinky-finger-tip"]
+  ];
+
+  // Track WebXR selectstart/selectend (works for both controller triggers and OS pinch gestures)
+  const activeSelectSources = new Set();
+
+  function raycastXrTunnelMidplane(rayO, rayD) {
+    const tz = xrTunnelPos[2];
+    if (Math.abs(rayD[2]) < 1e-5) return null;
+    const t = (tz - rayO[2]) / rayD[2];
+    if (t <= 0.02 || t > 6.0) return null;
+    const wx = (rayO[0] + rayD[0]*t - xrTunnelPos[0]) / xrTunnelScale;
+    const wy = (rayO[1] + rayD[1]*t - xrTunnelPos[1]) / xrTunnelScale;
+    if (wx < -HALF_W || wx > HALF_W || wy < -HALF_H || wy > HALF_H) return null;
+    return {
+      t,
+      hitWorld: [rayO[0] + rayD[0]*t, rayO[1] + rayD[1]*t, tz],
+      gx: wxToGx(wx),
+      gy: wyToGy(wy)
+    };
+  }
+
+  function processXrInputs(frame, dtSec) {
+    xrVisualLines.length = 0;
+    xrVisualPoints.length = 0;
+    let newHoverBtnId = null;
+
+    for (const src of xrSession.inputSources) {
+      let state = xrInputPrev.get(src);
+      if (!state) {
+        state = { wasPressed: false, wasPoking: false, prevGrid: null, prevGripPos: null };
+        xrInputPrev.set(src, state);
+      }
+
+      let isPinching = activeSelectSources.has(src);
+      let isGripping = false;
+      let directFingerUsed = false;
+
+      // --- A. Bare Hand Tracking (Meta Quest 3 Hand Gestures) ---
+      if (src.hand) {
+        const jointPos = new Map();
+        for (const [jName, jSpace] of src.hand.entries()) {
+          const jp = frame.getJointPose(jSpace, xrRefSpace);
+          if (jp) {
+            const p = jp.transform.position;
+            jointPos.set(jName, [p.x, p.y, p.z]);
+          }
+        }
+
+        // Draw crisp glowing 3D hand skeleton & fingertips
+        for (const [a, b] of HAND_BONES) {
+          const pa = jointPos.get(a), pb = jointPos.get(b);
+          if (pa && pb) pushLine(xrVisualLines, pa[0], pa[1], pa[2], pb[0], pb[1], pb[2], 0.35, 0.85, 1.0, 0.72);
+        }
+
+        const idxTip = jointPos.get("index-finger-tip");
+        const thmTip = jointPos.get("thumb-tip");
+
+        if (idxTip && thmTip) {
+          const pinchDist = Math.hypot(idxTip[0]-thmTip[0], idxTip[1]-thmTip[1], idxTip[2]-thmTip[2]);
+          if (pinchDist < 0.027) isPinching = true;
+          xrVisualPoints.push(idxTip[0], idxTip[1], idxTip[2], isPinching ? 1.0 : 0.25, isPinching ? 0.85 : 0.95, isPinching ? 0.25 : 1.0, 1.0);
+          xrVisualPoints.push(thmTip[0], thmTip[1], thmTip[2], 0.4, 0.9, 1.0, 0.9);
+        }
+
+        // Direct Finger Interaction 1: Reach straight into the 3D wind tunnel volume!
+        if (idxTip) {
+          const lx = (idxTip[0] - xrTunnelPos[0]) / xrTunnelScale;
+          const ly = (idxTip[1] - xrTunnelPos[1]) / xrTunnelScale;
+          const lz = (idxTip[2] - xrTunnelPos[2]) / xrTunnelScale;
+          if (Math.abs(lx) <= HALF_W && Math.abs(ly) <= HALF_H && Math.abs(lz) <= HALF_D * 1.15) {
+            directFingerUsed = true;
+            const gx = wxToGx(lx), gy = wyToGy(ly);
+            // Open fingertip stirs smoke & injects dye; Pinching inside sculpts/erases 3D wall!
+            const fingerMode = isPinching ? (xrTool === "erase" ? "erase" : "draw") : "stir";
+            if (state.prevGrid) paintLine(state.prevGrid[0], state.prevGrid[1], gx, gy, fingerMode);
+            else applyBrush(gx, gy, 0, 0, fingerMode);
+            state.prevGrid = [gx, gy];
+          }
+
+          // Direct Finger Interaction 2: Poke buttons on the Floating 3D Control Panel!
+          const pp = getXrPanelPose();
+          const rel = [idxTip[0]-pp.center[0], idxTip[1]-pp.center[1], idxTip[2]-pp.center[2]];
+          const distPlane = vecDot(rel, pp.normal);
+          if (Math.abs(distPlane) < 0.045) {
+            const px = vecDot(rel, pp.right), py = vecDot(rel, pp.up);
+            if (Math.abs(px) <= XR_PANEL_W*0.5 && Math.abs(py) <= XR_PANEL_H*0.5) {
+              directFingerUsed = true;
+              const u = px / XR_PANEL_W + 0.5, v = 0.5 - py / XR_PANEL_H;
+              for (const b of xrButtons) {
+                if (u >= b.x && u <= b.x + b.w && v >= b.y && v <= b.y + b.h) {
+                  newHoverBtnId = b.id;
+                  const isPokingNow = distPlane < 0.018;
+                  if (isPokingNow && !state.wasPoking) { b.act(); uiDirty = true; }
+                  state.wasPoking = isPokingNow;
+                  break;
+                }
+              }
+            }
+          } else {
+            state.wasPoking = false;
+          }
+        }
+      }
+
+      // --- B. Quest Touch Plus Controller Gamepad Inputs ---
+      if (src.gamepad) {
+        const btns = src.gamepad.buttons;
+        if (btns[0] && btns[0].pressed) isPinching = true; // Trigger
+        if (btns[1] && btns[1].pressed) isGripping = true; // Grip / Squeeze
+
+        // Thumbsticks: Right stick Y = Angle of Attack, Left stick Y = Flow Speed
+        const axes = src.gamepad.axes;
+        if (axes.length >= 4) {
+          const sy = axes[3];
+          if (Math.abs(sy) > 0.22) {
+            if (src.handedness === "right") {
+              setAoa(Math.round(aoaDeg - sy * dtSec * 36));
+            } else if (src.handedness === "left") {
+              u0 = Math.max(0.03, Math.min(0.125, u0 - sy * dtSec * 0.045));
+              sliderSpeed.value = u0.toFixed(3);
+              document.getElementById("valSpeed").textContent = u0.toFixed(3);
+              uiDirty = true;
+            }
+          }
+        }
+      }
+
+      // --- C. Stabilized Laser Ray (Controllers & Hand Pinch Ray) ---
+      const rayPose = frame.getPose(src.targetRaySpace, xrRefSpace);
+      if (rayPose) {
+        const m = rayPose.transform.matrix;
+        const rayO = [m[12], m[13], m[14]];
+        const rayD = vecNorm([-m[8], -m[9], -m[10]]);
+
+        // Grip-grab to reposition the entire 3D Wind Tunnel in your room
+        if (isGripping) {
+          if (state.prevGripPos) {
+            xrTunnelPos[0] += (rayO[0] - state.prevGripPos[0]) * 1.25;
+            xrTunnelPos[1] += (rayO[1] - state.prevGripPos[1]) * 1.25;
+            xrTunnelPos[2] += (rayO[2] - state.prevGripPos[2]) * 1.25;
+          }
+          state.prevGripPos = rayO;
+          state.prevGrid = null;
+          state.wasPressed = isPinching;
+          continue;
+        } else {
+          state.prevGripPos = null;
+        }
+
+        if (!directFingerUsed) {
+          const panelHit = hitTestXrPanel(rayO, rayD);
+          const tunnelHit = raycastXrTunnelMidplane(rayO, rayD);
+
+          let rayLen = 2.2;
+          let hitPt = null;
+          let rCol = isPinching ? [1.0, 0.85, 0.25] : [0.22, 0.82, 1.0];
+
+          if (panelHit && (!tunnelHit || panelHit.t < tunnelHit.t)) {
+            rayLen = panelHit.t;
+            hitPt = panelHit.hit;
+            if (panelHit.btn) {
+              newHoverBtnId = panelHit.btn.id;
+              if (isPinching && !state.wasPressed) {
+                panelHit.btn.act();
+                uiDirty = true;
+              }
+            }
+            state.prevGrid = null;
+          } else if (tunnelHit) {
+            rayLen = tunnelHit.t;
+            hitPt = tunnelHit.hitWorld;
+            if (isPinching) {
+              if (state.prevGrid) paintLine(state.prevGrid[0], state.prevGrid[1], tunnelHit.gx, tunnelHit.gy, xrTool);
+              else applyBrush(tunnelHit.gx, tunnelHit.gy, 0, 0, xrTool);
+              state.prevGrid = [tunnelHit.gx, tunnelHit.gy];
+            } else {
+              state.prevGrid = null;
+            }
+          } else {
+            state.prevGrid = null;
+          }
+
+          // Render crisp controller/hand laser beam + reticle dot
+          const endP = hitPt || [rayO[0] + rayD[0]*rayLen, rayO[1] + rayD[1]*rayLen, rayO[2] + rayD[2]*rayLen];
+          pushLine(xrVisualLines, rayO[0], rayO[1], rayO[2], endP[0], endP[1], endP[2], rCol[0], rCol[1], rCol[2], isPinching ? 0.95 : 0.55);
+          if (hitPt) {
+            xrVisualPoints.push(hitPt[0], hitPt[1], hitPt[2], rCol[0], rCol[1], rCol[2], 1.0);
+          }
+        }
+      }
+
+      state.wasPressed = isPinching;
+    }
+
+    if (newHoverBtnId !== hoveredBtnId) {
+      hoveredBtnId = newHoverBtnId;
+      uiDirty = true;
+    }
+  }
+
+  function renderXrOverlays(xrViewProj) {
+    // 1. Floating 3D Control Panel
+    if (uiDirty) redrawXrPanel();
+    const p = getXrPanelPose();
+    const hw = XR_PANEL_W * 0.5, hh = XR_PANEL_H * 0.5;
+    const corner = (sx, sy) => [
+      p.center[0] + p.right[0]*sx*hw + p.up[0]*sy*hh,
+      p.center[1] + p.right[1]*sx*hw + p.up[1]*sy*hh,
+      p.center[2] + p.right[2]*sx*hw + p.up[2]*sy*hh
+    ];
+    const bl = corner(-1, -1), br = corner(1, -1), tr = corner(1, 1), tl = corner(-1, 1);
+
+    gl.enable(gl.DEPTH_TEST);
+    gl.depthMask(true);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    gl.useProgram(progUi);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, texUi);
+    gl.bindBuffer(gl.ARRAY_BUFFER, uiQuadBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([
+      bl[0],bl[1],bl[2], 0,1,  br[0],br[1],br[2], 1,1,  tr[0],tr[1],tr[2], 1,0,
+      bl[0],bl[1],bl[2], 0,1,  tr[0],tr[1],tr[2], 1,0,  tl[0],tl[1],tl[2], 0,0
+    ]), gl.DYNAMIC_DRAW);
+    const up = gl.getAttribLocation(progUi, "aPos"), uu = gl.getAttribLocation(progUi, "aUV");
+    gl.enableVertexAttribArray(up); gl.enableVertexAttribArray(uu);
+    gl.vertexAttribPointer(up, 3, gl.FLOAT, false, 20, 0);
+    gl.vertexAttribPointer(uu, 2, gl.FLOAT, false, 20, 12);
+    gl.uniformMatrix4fv(gl.getUniformLocation(progUi, "uViewProj"), false, xrViewProj);
+    gl.uniform1i(gl.getUniformLocation(progUi, "uTex"), 0);
+    gl.drawArrays(gl.TRIANGLES, 0, 6);
+    gl.disableVertexAttribArray(up); gl.disableVertexAttribArray(uu);
+
+    // 2. Controller Lasers, Hand Skeletons & Reticle Points
+    if (xrVisualLines.length > 0) {
+      gl.bindBuffer(gl.ARRAY_BUFFER, dynLineBuf);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(xrVisualLines), gl.DYNAMIC_DRAW);
+      drawColoredPrim(dynLineBuf, xrVisualLines.length / 7, gl.LINES, xrViewProj);
+    }
+    if (xrVisualPoints.length > 0) {
+      gl.bindBuffer(gl.ARRAY_BUFFER, dynLineBuf);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(xrVisualPoints), gl.DYNAMIC_DRAW);
+      drawColoredPrim(dynLineBuf, xrVisualPoints.length / 7, gl.POINTS, xrViewProj, 14.0);
+    }
+  }
+
+  // =========================================================================
+  // 11. Desktop 2D Projected HUD (Force Labels & Brush Ring)
+  // =========================================================================
+  let hoverWorld = null;
+  function renderDesktopHud() {
+    const w = hudCanvas.width, h = hudCanvas.height;
+    hudCtx.clearRect(0, 0, w, h);
+
+    if (showForces && obstacleCellCount > 8 && preset !== "venturi") {
+      const owx = gxToWx(obstacleCx), owy = gyToWy(obstacleCy);
+      const owz = (cam.eye[2] >= 0 ? 1 : -1) * (HALF_D * 1.02);
+      const forceScale = 1.65 / Math.max(0.015, u0 * u0 * 14);
+      const liftW = Math.max(-0.95, Math.min(0.95, smoothLift * forceScale));
+      const dragW = Math.max(-0.95, Math.min(0.95, smoothDrag * forceScale));
+      const pL = projectToHud(owx, owy + liftW, owz);
+      const pD = projectToHud(owx + dragW, owy, owz);
+      hudCtx.save();
+      hudCtx.font = "700 11px -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif";
+      if (pL && Math.abs(liftW) > 0.12) { hudCtx.fillStyle = "#34d399"; hudCtx.fillText("LIFT", pL[0] + 6, pL[1] + 4); }
+      if (pD && Math.abs(dragW) > 0.12) { hudCtx.fillStyle = "#fb7185"; hudCtx.fillText("DRAG", pD[0] + 6, pD[1] + 4); }
+      hudCtx.restore();
+    }
+
+    if (tool !== "orbit" && hoverWorld) {
+      const [wx, wy] = hoverWorld, radW = (brushRadius / NX) * TW;
+      hudCtx.save();
+      hudCtx.strokeStyle = tool === "erase" ? "rgba(251,113,133,0.9)" : tool === "stir" ? "rgba(251,191,36,0.9)" : "rgba(56,189,248,0.9)";
+      hudCtx.lineWidth = 2;
+      hudCtx.beginPath();
+      let started = false;
+      for (let i = 0; i <= 28; i++) {
+        const ang = (i / 28) * Math.PI * 2;
+        const pt = projectToHud(wx + Math.cos(ang)*radW, wy + Math.sin(ang)*radW, 0);
+        if (!pt) continue;
+        if (!started) { hudCtx.moveTo(pt[0], pt[1]); started = true; } else hudCtx.lineTo(pt[0], pt[1]);
+      }
+      hudCtx.stroke();
+      hudCtx.restore();
+    }
+  }
+
+  // =========================================================================
+  // 12. Desktop Pointer Controls
+  // =========================================================================
+  let pointerDown = false, dragMode = "orbit", lastPtrX = 0, lastPtrY = 0, lastGridX = -1, lastGridY = -1;
+  const probeHud = document.getElementById("probeHud");
+  const probeSpeed = document.getElementById("probeSpeed");
+  const probeCurl = document.getElementById("probeCurl");
+  const probePress = document.getElementById("probePress");
+  const hintText = document.getElementById("hintText");
+
+  glCanvas.addEventListener("contextmenu", e => e.preventDefault());
+  glCanvas.addEventListener("pointerdown", e => {
+    glCanvas.setPointerCapture(e.pointerId);
+    pointerDown = true; lastPtrX = e.clientX; lastPtrY = e.clientY;
+    if (e.button === 2 || tool === "orbit") {
+      dragMode = "orbit"; cam.autoOrbit = false;
+      document.getElementById("btnAutoOrbit").classList.remove("active");
+      glCanvas.classList.add("dragging");
+    } else {
+      dragMode = tool;
+      const hit = raycastDesktopMidplane(e.clientX, e.clientY);
+      if (hit) { lastGridX = hit[0]; lastGridY = hit[1]; applyBrush(hit[0], hit[1], 0, 0, dragMode); }
+      else lastGridX = -1;
+    }
+  });
+
+  glCanvas.addEventListener("pointermove", e => {
+    const hit = raycastDesktopMidplane(e.clientX, e.clientY);
+    if (hit) {
+      hoverWorld = [hit[2], hit[3]];
+      const idx = Math.max(0, Math.min(NY-1, hit[1]|0))*NX + Math.max(0, Math.min(NX-1, hit[0]|0));
+      if (!barrier[idx]) {
+        probeHud.style.opacity = "1";
+        probeSpeed.textContent = Math.hypot(ux[idx], uy[idx]).toFixed(3);
+        probeCurl.textContent = (curl[idx]*10).toFixed(2);
+        probePress.textContent = rho[idx].toFixed(3);
+      } else probeHud.style.opacity = "0";
+    } else { hoverWorld = null; probeHud.style.opacity = "0"; }
+
+    if (!pointerDown) return;
+    if (dragMode === "orbit") {
+      cam.targetYaw -= (e.clientX - lastPtrX) * 0.0075;
+      cam.targetPitch = Math.max(-1.15, Math.min(1.22, cam.targetPitch + (e.clientY - lastPtrY) * 0.0065));
+      lastPtrX = e.clientX; lastPtrY = e.clientY;
+    } else if (hit) {
+      if (lastGridX >= 0) paintLine(lastGridX, lastGridY, hit[0], hit[1], dragMode);
+      else applyBrush(hit[0], hit[1], 0, 0, dragMode);
+      lastGridX = hit[0]; lastGridY = hit[1];
+    }
+  });
+
+  function stopPointer() { pointerDown = false; lastGridX = -1; glCanvas.classList.remove("dragging"); }
+  glCanvas.addEventListener("pointerup", stopPointer);
+  glCanvas.addEventListener("pointercancel", stopPointer);
+  glCanvas.addEventListener("pointerleave", () => { hoverWorld = null; probeHud.style.opacity = "0"; });
+  glCanvas.addEventListener("wheel", e => {
+    e.preventDefault();
+    cam.targetDist = Math.max(2.6, Math.min(9.5, cam.targetDist + e.deltaY * 0.0035));
+  }, { passive: false });
+
+  // =========================================================================
+  // 13. Shared State Setters & Desktop UI Sync
+  // =========================================================================
+  const sliderSpeed = document.getElementById("sliderSpeed");
+  const sliderVisc = document.getElementById("sliderVisc");
+  const sliderRelief = document.getElementById("sliderRelief");
+  const sliderAoa = document.getElementById("sliderAoa");
+  const sliderBrush = document.getElementById("sliderBrush");
+  const chkShowFps = document.getElementById("chkShowFps");
+  const statFpsWrap = document.getElementById("statFpsWrap");
+  const fpsOverlay = document.getElementById("fpsOverlay");
+  const btnPause = document.getElementById("btnPause");
+
+  function syncActiveBtn(groupId, attr, val) {
+    const el = document.getElementById(groupId);
+    el.querySelectorAll(`button[data-${attr}]`).forEach(b => b.classList.toggle("active", b.dataset[attr] === val));
+  }
+  function selectPreset(v) { syncActiveBtn("presetBtns", "preset", v); applyPreset(v, false); }
+  function selectMode(v) { visMode = v; syncActiveBtn("modeBtns", "mode", v); updateLegend(); uiDirty = true; }
+  function selectStyle(v) { style3D = v; syncActiveBtn("styleBtns", "style", v); uiDirty = true; }
+  function setXrTool(v) { xrTool = v; uiDirty = true; }
+  function setParticles(v) { showParticles = v; document.getElementById("chkParticles").checked = v; uiDirty = true; }
+  function setForces(v) { showForces = v; document.getElementById("chkForces").checked = v; uiDirty = true; }
+  function togglePause() { paused = !paused; btnPause.textContent = paused ? "Resume" : "Pause"; btnPause.classList.toggle("active", !paused); uiDirty = true; }
+
+  function setShowFps(v) {
+    showFps = v;
+    chkShowFps.checked = v;
+    statFpsWrap.classList.toggle("hidden", !v);
+    fpsOverlay.classList.toggle("hidden", !v);
+    uiDirty = true;
+  }
+
+  function setAoa(deg) {
+    aoaDeg = Math.max(-35, Math.min(35, deg));
+    sliderAoa.value = aoaDeg;
+    document.getElementById("valAoa").innerHTML = `${aoaDeg}&deg;`;
+    if (preset === "airfoil" || preset === "plate") applyPreset(preset, true);
+    uiDirty = true;
+  }
+
+  function updateLegend() {
+    const lb = document.getElementById("legendBar"), mn = document.getElementById("legendMin"), mx = document.getElementById("legendMax");
+    if (visMode === "hybrid") { mn.textContent="CW Spin"; mx.textContent="CCW / Smoke"; lb.style.background="linear-gradient(90deg,#0ea5e9,#0b1120 45%,#ef4444 75%,#f8fafc)"; }
+    else if (visMode === "dye") { mn.textContent="Upper Dye"; mx.textContent="Lower Dye"; lb.style.background="linear-gradient(90deg,#22d3ee,#ffffff,#fb7185)"; }
+    else if (visMode === "curl") { mn.textContent="Clockwise"; mx.textContent="Counter-CW"; lb.style.background="linear-gradient(90deg,#38bdf8,#090d16,#f97316,#fde047)"; }
+    else if (visMode === "speed") { mn.textContent="Stagnation"; mx.textContent="High Speed"; lb.style.background="linear-gradient(90deg,#0a0c22,#662098,#ee6e46,#fef08a)"; }
+    else { mn.textContent="Low P"; mx.textContent="High P"; lb.style.background="linear-gradient(90deg,#06b6d4,#101622,#f59e0b,#fef3c7)"; }
+  }
+
+  function wireGroup(id, attr, cb) {
+    document.getElementById(id).addEventListener("click", e => {
+      const b = e.target.closest("button");
+      if (b && b.dataset[attr]) cb(b.dataset[attr]);
+    });
+  }
+  wireGroup("presetBtns", "preset", selectPreset);
+  wireGroup("modeBtns", "mode", selectMode);
+  wireGroup("styleBtns", "style", selectStyle);
+  wireGroup("toolBtns", "tool", val => {
+    tool = val;
+    syncActiveBtn("toolBtns", "tool", val);
+    if (val !== "orbit") xrTool = val;
+    glCanvas.classList.toggle("paint-mode", val !== "orbit");
+    hintText.textContent = val === "orbit"
+      ? "Drag to orbit • Scroll to zoom • Right-drag orbits anytime"
+      : "Left-drag on 3D chamber to sculpt/stir • Right-drag to orbit";
+  });
+  wireGroup("camBtns", "cam", val => {
+    cam.autoOrbit = false; document.getElementById("btnAutoOrbit").classList.remove("active");
+    syncActiveBtn("camBtns", "cam", val);
+    if (val === "iso") { cam.targetYaw=-0.46; cam.targetPitch=0.30; cam.targetDist=5.55; cam.targetTx=-0.05; cam.targetTy=-0.04; }
+    else if (val === "closeup") { cam.targetYaw=-0.62; cam.targetPitch=0.22; cam.targetDist=3.55; cam.targetTx=-0.85; cam.targetTy=0.0; }
+    else if (val === "side") { cam.targetYaw=0; cam.targetPitch=0; cam.targetDist=5.15; cam.targetTx=0; cam.targetTy=0; }
+    else if (val === "top") { cam.targetYaw=0; cam.targetPitch=1.05; cam.targetDist=5.75; cam.targetTx=0; cam.targetTy=0; }
+  });
+
+  document.getElementById("btnAutoOrbit").addEventListener("click", e => {
+    cam.autoOrbit = !cam.autoOrbit; e.currentTarget.classList.toggle("active", cam.autoOrbit);
+  });
+  btnPause.addEventListener("click", togglePause);
+  document.getElementById("btnReset").addEventListener("click", resetFluid);
+  chkShowFps.addEventListener("change", e => setShowFps(e.target.checked));
+  sliderSpeed.addEventListener("input", () => { u0 = parseFloat(sliderSpeed.value); document.getElementById("valSpeed").textContent = u0.toFixed(3); });
+  sliderVisc.addEventListener("input", () => { viscosity = parseFloat(sliderVisc.value); document.getElementById("valVisc").textContent = viscosity.toFixed(3); });
+  sliderRelief.addEventListener("input", () => { reliefScale = parseFloat(sliderRelief.value); document.getElementById("valRelief").innerHTML = `${reliefScale.toFixed(1)}&times;`; });
+  sliderAoa.addEventListener("input", () => setAoa(parseInt(sliderAoa.value, 10)));
+  sliderBrush.addEventListener("input", () => { brushRadius = parseInt(sliderBrush.value, 10); document.getElementById("valBrush").textContent = `${brushRadius} cells`; });
+  document.getElementById("chkParticles").addEventListener("change", e => setParticles(e.target.checked));
+  document.getElementById("chkForces").addEventListener("change", e => setForces(e.target.checked));
+  document.getElementById("chkGlass").addEventListener("change", e => { showGlass = e.target.checked; });
+
+  // =========================================================================
+  // 14. WebXR Session Management (Meta Quest 3 VR & MR Passthrough)
+  // =========================================================================
+  const btnEnterAR = document.getElementById("btnEnterAR");
+  const btnEnterVR = document.getElementById("btnEnterVR");
+  const xrStatus = document.getElementById("xrStatus");
+
+  async function initWebXRDetection() {
+    if (!("xr" in navigator)) {
+      xrStatus.textContent = "WebXR not detected in this browser (open in Meta Quest 3 Browser over HTTPS / localhost).";
+      return;
+    }
+    try {
+      const [arOk, vrOk] = await Promise.all([
+        navigator.xr.isSessionSupported("immersive-ar").catch(() => false),
+        navigator.xr.isSessionSupported("immersive-vr").catch(() => false)
+      ]);
+      btnEnterAR.disabled = !arOk;
+      btnEnterVR.disabled = !vrOk;
+      if (arOk && vrOk) {
+        xrStatus.textContent = "Quest 3 WebXR Ready! Choose Passthrough Mixed Reality or Full VR (Controllers & Hand Tracking enabled).";
+      } else if (vrOk) {
+        xrStatus.textContent = "WebXR VR Ready! Tap Enter VR to launch with Controllers or Hand Tracking.";
+      } else if (arOk) {
+        xrStatus.textContent = "WebXR Passthrough AR Ready! Tap Enter MR to launch.";
+      } else {
+        xrStatus.textContent = "No XR headset active right now — Desktop 3D mode active. Open on Meta Quest 3 over HTTPS for VR/MR.";
+      }
+    } catch (err) {
+      xrStatus.textContent = "WebXR check blocked (requires HTTPS or localhost). Desktop 3D mode active.";
+    }
+  }
+
+  async function startXR(mode) {
+    if (xrSession) return;
+    try {
+      await gl.makeXRCompatible();
+      const session = await navigator.xr.requestSession(mode, {
+        optionalFeatures: ["local-floor", "bounded-floor", "hand-tracking"]
+      });
+      xrSession = session;
+      xrIsAR = mode === "immersive-ar";
+      activeSelectSources.clear();
+      xrInputPrev.clear();
+
+      session.addEventListener("selectstart", e => activeSelectSources.add(e.inputSource));
+      session.addEventListener("selectend",   e => activeSelectSources.delete(e.inputSource));
+      session.addEventListener("end", () => {
+        xrSession = null;
+        xrRefSpace = null;
+        xrIsAR = false;
+        activeSelectSources.clear();
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        resizeCanvases();
+        requestAnimationFrame(desktopTick);
+      });
+
+      const layer = new XRWebGLLayer(session, gl, { alpha: xrIsAR, antialias: true });
+      session.updateRenderState({ baseLayer: layer });
+
+      try { xrRefSpace = await session.requestReferenceSpace("local-floor"); }
+      catch { xrRefSpace = await session.requestReferenceSpace("local"); }
+
+      uiDirty = true;
+      prevNow = performance.now();
+      session.requestAnimationFrame(xrTick);
+    } catch (err) {
+      xrStatus.textContent = `Could not start ${mode}: ${err.message}`;
+    }
+  }
+
+  btnEnterAR.addEventListener("click", () => startXR("immersive-ar"));
+  btnEnterVR.addEventListener("click", () => startXR("immersive-vr"));
+
+  // =========================================================================
+  // 15. Main Animation Loops (Desktop 3D & Stereo WebXR)
+  // =========================================================================
+  const statRe = document.getElementById("statRe");
+  const statLift = document.getElementById("statLift");
+  const statDrag = document.getElementById("statDrag");
+  const statFps = document.getElementById("statFps");
+
+  let frames = 0, lastFpsTime = performance.now(), prevNow = performance.now();
+
+  function stepSimulation(steps, timeSec) {
+    if (!paused) {
+      for (let s = 0; s < steps; s++) stepLBM();
+      computeCurl();
+      updateDye(steps);
+      if (showParticles) updateParticles(steps, timeSec);
+    }
+    uploadFluidTextures();
+  }
+
+  function updateTelemetry(now) {
+    frames++;
+    if (now - lastFpsTime >= 350) {
+      currentFps = Math.round((frames * 1000) / (now - lastFpsTime));
+      statFps.textContent = currentFps;
+      fpsOverlay.textContent = `FPS: ${currentFps}`;
+      statRe.textContent = Math.round((u0 * obstacleCharLen) / viscosity);
+      statLift.textContent = (smoothLift * 100).toFixed(2);
+      statDrag.textContent = (smoothDrag * 100).toFixed(2);
+      if (xrSession) uiDirty = true;
+      frames = 0;
+      lastFpsTime = now;
+    }
+  }
+
+  function desktopTick(now) {
+    if (xrSession) return;
+    const dtSec = Math.min(0.05, (now - prevNow) / 1000);
+    prevNow = now;
+    const timeSec = now * 0.001;
+
+    stepSimulation(STEPS_DESKTOP, timeSec);
+    updateDesktopCamera(dtSec);
+
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, glCanvas.width, glCanvas.height);
+    gl.clearColor(0.022, 0.036, 0.068, 1.0);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    renderTunnelScene(cam.viewProj, cam.eye, timeSec, false);
+    renderDesktopHud();
+
+    updateTelemetry(now);
+    requestAnimationFrame(desktopTick);
+  }
+
+  function xrTick(now, frame) {
+    if (!xrSession) return;
+    xrSession.requestAnimationFrame(xrTick);
+
+    const dtSec = Math.min(0.05, Math.max(0.001, (now - prevNow) / 1000));
+    prevNow = now;
+    const timeSec = now * 0.001;
+
+    processXrInputs(frame, dtSec);
+    stepSimulation(STEPS_XR, timeSec);
+
+    const pose = frame.getViewerPose(xrRefSpace);
+    if (!pose) return;
+
+    const baseLayer = xrSession.renderState.baseLayer;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, baseLayer.framebuffer);
+    if (xrIsAR) gl.clearColor(0.0, 0.0, 0.0, 0.0);
+    else gl.clearColor(0.022, 0.036, 0.068, 1.0);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+
+    const tunnelModel = makeScaleTranslateMat(xrTunnelScale, xrTunnelPos[0], xrTunnelPos[1], xrTunnelPos[2]);
+
+    for (const view of pose.views) {
+      const vp = baseLayer.getViewport(view);
+      gl.viewport(vp.x, vp.y, vp.width, vp.height);
+
+      const xrViewProj = mat4Mul(view.projectionMatrix, view.transform.inverse.matrix);
+      const tunnelViewProj = mat4Mul(xrViewProj, tunnelModel);
+      const pos = view.transform.position;
+      const eyeLocal = [
+        (pos.x - xrTunnelPos[0]) / xrTunnelScale,
+        (pos.y - xrTunnelPos[1]) / xrTunnelScale,
+        (pos.z - xrTunnelPos[2]) / xrTunnelScale
+      ];
+
+      renderTunnelScene(tunnelViewProj, eyeLocal, timeSec, true);
+      renderXrOverlays(xrViewProj);
+    }
+
+    updateTelemetry(now);
+  }
+
+  // Boot application
+  updateLegend();
+  setShowFps(true);
+  applyPreset("airfoil", false);
+  initWebXRDetection();
+  requestAnimationFrame(desktopTick);
+})();
+</script>
+</body>
+</html>
