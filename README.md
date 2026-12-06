@@ -1,11 +1,11 @@
 ```mermaid
 flowchart TD
-    A[Prototype single-file .html / WebXR / tool] --> B[Test locally in browser]
-    B --> C{Works as expected?}
-    C -- No --> D[Iterate & tweak code]
-    D --> B
-    C -- Yes --> E[Save as index.html at repo root]
-    E --> F[Commit & push to GitHub main branch]
-    F --> G[GitHub Pages builds & deploys]
-    G --> H[Live at schmidtec.github.io/repo-name/]
+    A[Define geometry, fluid & boundary conditions] --> B[Choose regime: laminar vs. turbulent]
+    B --> C[Set up solver / conservation equations]
+    C --> D[Run simulation or calculate flow]
+    D --> E{Converged & physically sound?}
+    E -- No --> F[Refine mesh, timestep or boundary setup]
+    F --> D
+    E -- Yes --> G[Inspect velocity, pressure & vortices]
+    G --> H[Analyze forces, drag or stability]
 ```
