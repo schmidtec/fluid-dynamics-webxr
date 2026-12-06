@@ -1,3 +1,4 @@
+```mermaid
 flowchart TD
     A[Prototype single-file .html / WebXR / tool] --> B[Test locally in browser]
     B --> C{Works as expected?}
@@ -7,3 +8,4 @@ flowchart TD
     E --> F[Commit & push to GitHub main branch]
     F --> G[GitHub Pages builds & deploys]
     G --> H[Live at schmidtec.github.io/repo-name/]
+```
